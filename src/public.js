@@ -290,12 +290,17 @@ export async function robots(c) {
 export async function sitemap(c) {
   const cat = await catalog(c.db);
   const digital = await digitalProducts(c.db);
-  const urls = [['/', null, 'weekly', '1.0'], ['/catalogo', null, 'weekly', '0.9'], ['/joyeria-en-margarita', null, 'monthly', '0.9'], ['/envios-venezuela', null, 'monthly', '0.8'],
-    ['/compra-el-look', null, 'weekly', '0.8'], ['/caja-de-joyeria', null, 'monthly', '0.8'], ['/joyeria-personalizada', null, 'monthly', '0.7'], ['/programas', null, 'monthly', '0.7'],
-    ['/preguntas-frecuentes', null, 'monthly', '0.6'], ['/guias', null, 'monthly', '0.6']];
-  for (const col of cat.visibleCollections) urls.push([col.url, null, 'weekly', '0.9', [col.hero, col.card]]);
-  for (const p of cat.listed) urls.push([p.url, p.updatedAt, 'monthly', '0.8', [...new Set([p.img.main, p.img.hover, ...p.img.gallery])]]);
-  for (const d of digital) urls.push([d.url, d.updatedAt, 'monthly', '0.5']);
+  const urls = [
+    ['/', null], ['/catalogo', null], ['/joyeria-en-margarita', null], ['/envios-venezuela', null],
+    ['/compra-el-look', null], ['/caja-de-joyeria', null], ['/joyeria-personalizada', null], ['/programas', null],
+    ['/preguntas-frecuentes', null], ['/guias', null]
+  ];
+  for (const col of cat.visibleCollections) urls.push([col.url, null, [col.hero, col.card]]);
+  // Todas las piezas publicadas tienen URL pública (/pieza/<slug>) y responden 200,
+  // incluidas las piezas complementarias (inCatalog=0) que no se listan en el catálogo
+  // pero sí deben aparecer en el sitemap para que Google las encuentre.
+  for (const p of cat.products) urls.push([p.url, p.updatedAt, [...new Set([p.img.main, p.img.hover, ...p.img.gallery])]]);
+  for (const d of digital) urls.push([d.url, d.updatedAt]);
   return text(seo.sitemapXml(c.base, urls), 'application/xml; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
 }
 
