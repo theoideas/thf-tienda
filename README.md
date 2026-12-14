@@ -46,7 +46,7 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
    - Si ya creaste el proyecto en otra región, cambia `regions` en `vercel.json` a la región de Vercel más cercana (por ejemplo, `iad1` para East US) para evitar que cada consulta cruce el país.
 2. **Project Settings → Database → Connection string → Transaction pooler** (puerto 6543). Copia esa dirección y cambia `[YOUR-PASSWORD]` por la contraseña. Esa es tu `DATABASE_URL`.
 3. Opcional, recomendado: en la misma página descarga el **certificado SSL** y pega su contenido en `DATABASE_CA` (así la conexión, además de cifrada, verifica el servidor).
-4. **Project Settings → API**: copia **Project URL** (`SUPABASE_URL`) y la clave **service_role** (`SUPABASE_SERVICE_ROLE_KEY`). Esta clave es secreta: solo va en Vercel, nunca en el navegador.
+4. **Project Settings → API**: copia **Project URL** (`SUPABASE_URL`) y la clave secreta del servidor (`SUPABASE_SERVICE_ROLE_KEY`). Sirve tanto la **Secret key** nueva (empieza por `sb_secret_`) como la antigua **`service_role`** (empieza por `eyJ`). Esta clave es secreta: solo va en Vercel, nunca en el navegador.
 5. No hace falta crear tablas ni el bucket: `/setup` lo hace solo. Si prefieres revisarlas antes, el esquema completo está en `supabase/schema.sql`. Trae RLS activado en todas las tablas y sin acceso para `anon` ni `authenticated`, porque la tienda no usa la clave pública de Supabase.
 
 ### 2. Vercel (servidor)
@@ -60,7 +60,7 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
 | `DATABASE_URL` | Sí | Dirección del *transaction pooler* de Supabase |
 | `DATABASE_CA` | Recomendada | Certificado de Supabase |
 | `SUPABASE_URL` | Sí | URL del proyecto |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (secreta) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (secreta): `sb_secret_…` nueva o `service_role` antigua |
 | `SUPABASE_BUCKET` | No | Nombre del bucket privado (por defecto `thf`) |
 | `THF_PEPPER` | Sí | 32 o más caracteres al azar. **No la cambies nunca**: si cambia, nadie puede entrar. |
 | `SETUP_TOKEN` | Sí | 16 o más caracteres; se usa una sola vez en `/setup` |
