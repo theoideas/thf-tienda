@@ -17,3 +17,4 @@ sitemap_out/
 sitemap_seo.py
 schema_audit.py
 *.zip
+.vercel/
