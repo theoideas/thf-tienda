@@ -46,6 +46,15 @@ test('la base queda con titles/descs dentro de límite y sin títulos de pieza d
   assert.equal(await db.n('SELECT COUNT(*) n FROM (SELECT seo_title FROM products GROUP BY seo_title HAVING COUNT(*)>1)'), 0, 'títulos de pieza duplicados');
 });
 
+test('el sitemap no trae lastmod (tampoco changefreq ni priority)', async () => {
+  const r = await call('/sitemap.xml');
+  assert.equal(r.status, 200);
+  const xml = await r.text();
+  assert.ok(!xml.includes('<lastmod'), 'el sitemap trae <lastmod>');
+  assert.ok(!xml.includes('<changefreq') && !xml.includes('<priority'));
+  assert.ok((xml.match(/<loc>/g) || []).length >= 89, 'faltan URLs en el sitemap');
+});
+
 test('el HTML servido respeta los límites en los tipos de página críticos', async () => {
   for (const path of ['/', '/catalogo', '/programas', '/joyeria-personalizada', '/coleccion/alisios-de-margarita', '/coleccion/venezuela-sigue-latiendo', '/pieza/ocaso', '/pieza/ecos-de-pampatar-pulsera-para-combinar', '/guias', '/guias/guia-de-piedras', '/guias/como-revender-la-caja']) {
     const m = await page(path);
