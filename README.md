@@ -42,7 +42,8 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
 
 ### 1. Supabase (base de datos y archivos)
 
-1. **New project**. Región **East US (N. Virginia)**, la más cercana a Venezuela con Vercel. Guarda la contraseña de la base en tu gestor de contraseñas.
+1. **New project**. Elige **West US (Oregon)** y pon la función de Vercel en `pdx1`, para que el servidor y la base queden en la misma región. Guarda la contraseña de la base en tu gestor de contraseñas.
+   - Si ya creaste el proyecto en otra región, cambia `regions` en `vercel.json` a la región de Vercel más cercana (por ejemplo, `iad1` para East US) para evitar que cada consulta cruce el país.
 2. **Project Settings → Database → Connection string → Transaction pooler** (puerto 6543). Copia esa dirección y cambia `[YOUR-PASSWORD]` por la contraseña. Esa es tu `DATABASE_URL`.
 3. Opcional, recomendado: en la misma página descarga el **certificado SSL** y pega su contenido en `DATABASE_CA` (así la conexión, además de cifrada, verifica el servidor).
 4. **Project Settings → API**: copia **Project URL** (`SUPABASE_URL`) y la clave **service_role** (`SUPABASE_SERVICE_ROLE_KEY`). Esta clave es secreta: solo va en Vercel, nunca en el navegador.
@@ -73,7 +74,7 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
 | `META_CAPI_TOKEN` | No | Compras enviadas a Meta (Conversions API) desde el servidor (el ID del píxel va en Sitio → Integraciones) |
 
 4. **Deploy**. Te da una dirección `https://thf-xxxx.vercel.app`.
-5. Región de la función: queda en Washington (`iad1`), junto a Supabase en N. Virginia.
+5. Región de la función: queda en `pdx1` (Portland), junto a Supabase en West US (Oregon). Debe coincidir con la región del proyecto de Supabase: está en `regions` de `vercel.json`.
 
 ### 3. Primera instalación
 
