@@ -3,6 +3,7 @@
 import { lookPrice, unitRetail } from './pricing.js';
 import { publicColors } from './variants.js';
 import { activeCampaigns, campaignPrice, publicCampaign } from './campaigns.js';
+import { idsOf, loadAll } from './membership.js';
 
 export const DIR_NAMES = { O: 'Oeste', N: 'Norte', E: 'Este', S: 'Sur' };
 export const THEMES = ['arena', 'marino', 'burdeos', 'oliva', 'rosa', 'negro'];
@@ -17,7 +18,7 @@ export function invalidate() {
 export async function catalog(db, { fresh = false } = {}) {
   if (!fresh && snap && Date.now() - snap.at < 20000) return snap.data;
   const camps = await activeCampaigns(db);
-  const [collections, categories, places, products, pm, media, looks, items] = await Promise.all([
+  const [collections, categories, places, products, pm, media, looks, items, mem] = await Promise.all([
     db.all('SELECT * FROM collections ORDER BY sort, id'),
     db.all('SELECT * FROM categories ORDER BY sort, id'),
     db.all('SELECT * FROM places ORDER BY sort, id'),
@@ -26,6 +27,7 @@ export async function catalog(db, { fresh = false } = {}) {
     db.all('SELECT id, kind, path, thumb_path, alt FROM media'),
     db.all('SELECT * FROM looks WHERE active=1 ORDER BY sort, id'),
     db.all('SELECT * FROM look_items ORDER BY sort, id'),
+    loadAll(db),
   ]);
   const mById = new Map(media.map((m) => [m.id, m]));
   const colById = new Map(collections.map((c) => [c.id, c]));
@@ -36,6 +38,11 @@ export async function catalog(db, { fresh = false } = {}) {
     if (!pmBy.has(r.product_id)) pmBy.set(r.product_id, []);
     pmBy.get(r.product_id).push(r);
   }
+  for (const p of products) {
+    p._cols = idsOf(mem.col, p, 'col').filter((id) => colById.has(id));
+    p._cats = idsOf(mem.cat, p, 'cat').filter((id) => catById.has(id));
+    p._places = idsOf(mem.place, p, 'place').filter((id) => plById.has(id));
+  }
   const prods = products.map((p) => productDTO(p, { colById, catById, plById, pmBy, mById, camps }));
   const pBySlug = new Map(prods.map((p) => [p.slug, p]));
   const pById = new Map(prods.map((p) => [p.id, p]));
@@ -44,15 +51,18 @@ export async function catalog(db, { fresh = false } = {}) {
     theme: THEMES.includes(c.theme) ? c.theme : 'arena', hero: mediaUrl(mById.get(c.hero_media_id)?.path),
     card: mediaUrl(mById.get(c.card_media_id)?.path) || mediaUrl(mById.get(c.hero_media_id)?.path),
     groupByPlace: !!c.group_by_place, comingSoon: !!c.coming_soon, visible: !!c.visible, sort: c.sort,
+    collage: [c.collage_media_1, c.collage_media_2, c.collage_media_3, c.collage_media_4].map((id) => (id ? mById.get(id) : null)).filter(Boolean).map((m) => `/media/${m.path}`),
+    metaItems: String(c.meta_items || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8), cta: c.cta_text || '', note: c.note || '', linkText: c.link_text || '', linkUrl: c.link_url || '',
     seoTitle: c.seo_title, seoDesc: c.seo_desc, url: `/coleccion/${c.slug}`,
-    count: prods.filter((p) => p.collectionId === c.id && p.inCatalog).length,
+    count: prods.filter((p) => p.collectionIds.includes(c.id) && p.inCatalog).length,
   }));
   const visibleCols = new Set(cols.filter((c) => c.visible).map((c) => c.id));
-  const listed = prods.filter((p) => p.inCatalog && (p.collectionId == null || visibleCols.has(p.collectionId)));
+  // Publicada = visible en la tienda (salvo que la marca la oculte del catálogo). Si está en varias colecciones, basta con una visible.
+  const listed = prods.filter((p) => p.inCatalog && (!p.collectionIds.length || p.collectionIds.some((id) => visibleCols.has(id))));
   const pls = places.filter((p) => p.visible).map((r) => ({
     id: r.id, slug: r.slug, name: r.name, region: r.region, dir: r.direction, dirName: DIR_NAMES[r.direction], title: r.title,
     subtitle: r.subtitle, story: r.story, lon: r.lon, lat: r.lat, coords: coordsText(r.lat, r.lon), photo: mediaUrl(mById.get(r.photo_media_id)?.path), mapPos: r.map_pos || 's',
-    products: listed.filter((p) => p.placeId === r.id),
+    products: listed.filter((p) => p.inBitacora && p.placeIds.includes(r.id)),
   }));
   const lks = [];
   for (const lk of looks) {
@@ -69,7 +79,8 @@ export async function catalog(db, { fresh = false } = {}) {
       items: its.map((i) => ({ product: pById.get(i.product_id), qty: i.qty, x: i.x, y: i.y })),
     });
   }
-  const data = { campaigns: camps.map(publicCampaign), collections: cols, visibleCollections: cols.filter((c) => c.visible), places: pls, products: prods, listed, looks: lks, pBySlug, pById };
+  const cats = categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, sort: c.sort, count: listed.filter((p) => p.catIds.includes(c.id)).length }));
+  const data = { campaigns: camps.map(publicCampaign), collections: cols, visibleCollections: cols.filter((c) => c.visible), categories: cats, places: pls, products: prods, listed, looks: lks, pBySlug, pById };
   snap = { at: Date.now(), data };
   return data;
 }
@@ -97,11 +108,17 @@ function productDTO(p, { colById, catById, plById, pmBy, mById, camps = [] }) {
     id: p.id, slug: p.slug, name: p.name, provisional: !!p.provisional_name,
     collectionId: p.collection_id, collection: col?.slug || '', collectionName: col?.name || '',
     cat: cat?.slug || '', catName: cat?.name || '', placeId: p.place_id, place: pl?.name || '', placeSlug: pl?.slug || '',
+    // Todas sus colecciones, categorías y lugares (la principal primero)
+    collectionIds: p._cols || [], cols: (p._cols || []).map((id) => colById.get(id)?.slug).filter(Boolean),
+    catIds: p._cats || [], cats: (p._cats || []).map((id) => catById.get(id)?.slug).filter(Boolean),
+    placeIds: p._places || [], places: (p._places || []).map((id) => plById.get(id)?.name).filter(Boolean),
+    dirs: [...new Set((p._places || []).map((id) => plById.get(id)?.direction).filter(Boolean))], inBitacora: p.in_bitacora !== 0,
     dir: pl?.direction || '', dirName: pl ? DIR_NAMES[pl.direction] : '',
     type: p.type, stone: p.stone, material: p.material, detail: p.detail, story: p.story, care: p.care, audience: p.audience,
     price: p.price_cents, offer: byCampaign ? unit : p.offer_cents, unit, campaign: byCampaign ? cp.campaign.name : '', mayor: p.wholesale_cents == null ? null : Math.min(p.wholesale_cents, unit), bundle: !!p.is_bundle, pieces: p.bundle_pieces,
     leadMin: p.lead_min_days, leadMax: p.lead_max_days, variants: JSON.parse(p.variants || '[]'), colors: p.is_bundle ? null : publicColors(p.colors), sku: p.sku,
     featured: !!p.featured, inCatalog: !!p.in_catalog, sort: p.sort, img, url: `/pieza/${p.slug}`,
+    tag: tagOf(p),
     seoTitle: p.seo_title, seoDesc: p.seo_desc, updatedAt: p.updated_at,
   };
   if (d.bundle && d.pieces) d.perPiece = Math.floor((unit + Math.floor(d.pieces / 2)) / d.pieces);
@@ -110,9 +127,23 @@ function productDTO(p, { colById, catById, plById, pmBy, mById, camps = [] }) {
   return d;
 }
 
+// Etiqueta de la tarjeta: texto y colores que elige la marca. Vacía = no se muestra.
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export function tagOf(p) {
+  const text = String(p.tag_text || '').trim().slice(0, 30);
+  if (!text) return null;
+  const bg = HEX.test(p.tag_bg || '') ? p.tag_bg : '';
+  let fg = HEX.test(p.tag_fg || '') ? p.tag_fg : '';
+  if (bg && !fg) { // texto legible sobre el fondo elegido
+    const n = parseInt(bg.slice(1), 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    fg = l < 0.55 ? '#FFFFFF' : '#1D1815';
+  }
+  return { text, bg, fg };
+}
+
 // Versión ligera para el JSON del navegador (sin historia larga)
 export function clientProduct(p) {
-  const { care, seoTitle, seoDesc, updatedAt, collectionId, placeId, sort, ...rest } = p;
+  const { care, seoTitle, seoDesc, updatedAt, collectionId, placeId, sort, collectionIds, catIds, placeIds, ...rest } = p;
   return { ...rest, story: String(p.story || '').slice(0, 420) };
 }
 

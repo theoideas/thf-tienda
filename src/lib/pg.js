@@ -2,7 +2,7 @@
 // Recibe un "driver" con query(text, params) y transaction(fn). En Vercel el driver es el paquete `pg` (api/index.js);
 // en pruebas locales, dev/pgwire.mjs. Traduce el dialecto SQLite del proyecto: ? → $n, LIKE → ILIKE y RETURNING id.
 
-const NO_ID = new Set(['settings', 'rate_events', 'shipping_states', 'file_chunks', 'files', 'pages', 'partner_prices', 'schema_version']);
+const NO_ID = new Set(['settings', 'rate_events', 'shipping_states', 'file_chunks', 'files', 'pages', 'partner_prices', 'schema_version', 'product_collections', 'product_categories', 'product_places', 'site_content']);
 
 export function pgSql(sql) {
   let out = '', n = 0, q = false;

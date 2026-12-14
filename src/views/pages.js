@@ -1,23 +1,23 @@
 import { fill, html, paras, raw } from '../lib/html.js';
 import { money } from '../lib/pricing.js';
-import { FRAG } from './fragments.js';
 import { card, colorPicker, crumbsNav, lookBoard, pcard, price } from './parts.js';
 import { coverageStrip } from './local.js';
+import { isHidden, renderPart, vals } from '../lib/content.js';
 
 const PATTERN = ['s-a', 's-b', 's-c', 's-d', 's-e'];
-const GIRLS = ['gummy-star', 'confeti-cream', 'primavera-cookie', 'arcoiris'];
 
 // ---------------------------------------------------------------- inicio
-export function homeView({ S, cat, featured, box }) {
+export function homeView({ S, cat, featured, box, C }) {
   const places = cat.places;
   const cols = cat.visibleCollections;
+  const bita = vals('home_bita', C, { n: places.length }), colsT = vals('home_colls', C, { cols: cols.length }), feat = vals('home_feat', C), lk = vals('home_looks', C, { n: cat.looks.length });
   const boxVals = box ? { boxUnit: money(box.unit).replace(',00', ''), boxPrice: money(box.price), boxOff: box.offPct, boxPer: money(box.perPiece) } : {};
   return html`
-${fill(FRAG.home_hero, { tagline: S['brand.tagline'] })}
-<section class="bitacora" id="bitacora" data-dir="${places[0]?.dir || 'O'}" aria-label="La Bitácora">
+${fill(renderPart('home_hero', C), { tagline: S['brand.tagline'] })}
+${isHidden(C, 'home_bita.0') ? '' : html`<section class="bitacora" id="bitacora" data-dir="${places[0]?.dir || 'O'}" aria-label="La Bitácora">
   <div class="bita-head">
-    <h2>La Bitácora <span class="script">de los cuatro vientos</span></h2>
-    <p>Sigue la brújula por ${places.length} lugares de la isla, de oeste a sur. Cada lugar tiene sus propias piezas.</p>
+    <h2>${bita[0]} <span class="script">${bita[1]}</span></h2>
+    <p>${bita[2]}</p>
   </div>
   <div class="bita-track" id="bitaTrack" style="--n:${places.length}">
     <div class="bita-stage">
@@ -34,7 +34,7 @@ ${fill(FRAG.home_hero, { tagline: S['brand.tagline'] })}
           <p class="eyebrow"><b>${pl.dir}</b> ${pl.dirName} · ${pl.name} <span class="ch-n">${String(i + 1).padStart(2, '0')} / ${String(places.length).padStart(2, '0')}</span></p>
           <h3>${pl.title}<span class="script">${pl.subtitle}</span></h3>
           <div class="chapter-body">${pl.photo ? html`<div class="chapter-photo"><img src="${pl.photo}" alt="${pl.name}" loading="lazy"></div>` : ''}<p>${pl.story}</p></div>
-          <div class="chapter-pieces">${pl.products.map((p) => html`<a class="piece-chip" href="${p.url}" data-open="${p.slug}"><img src="${p.img.main}" alt="" loading="lazy"><span>${p.name}<small class="pc-price">${money(p.unit)}</small><small>Ver pieza →</small></span></a>`)}${cat.looks.filter((lk) => lk.placeSlug === pl.slug).map((lk) => html`<a class="piece-chip look-chip" href="/compra-el-look#${lk.slug}"><img src="${lk.photo}" alt="" loading="lazy"><span>Look ${lk.name}<small class="pc-price">${lk.items.length} piezas · ${money(lk.price)}</small><small>Comprar el look →</small></span></a>`)}${!pl.products.length ? html`<p class="ch-soon">Piezas de este lugar, muy pronto.</p>` : ''}</div>
+          <div class="chapter-pieces${pl.products.length + cat.looks.filter((lk) => lk.placeSlug === pl.slug).length > 3 ? ' many' : ''}">${pl.products.map((p) => html`<a class="piece-chip" href="${p.url}" data-open="${p.slug}"><img src="${p.img.main}" alt="" loading="lazy"><span>${p.name}<small class="pc-price">${money(p.unit)}</small><small>Ver pieza →</small></span></a>`)}${cat.looks.filter((lk) => lk.placeSlug === pl.slug).map((lk) => html`<a class="piece-chip look-chip" href="/compra-el-look#${lk.slug}"><img src="${lk.photo}" alt="" loading="lazy"><span>Look ${lk.name}<small class="pc-price">${lk.items.length} piezas · ${money(lk.price)}</small><small>Comprar el look →</small></span></a>`)}${!pl.products.length ? html`<p class="ch-soon">Piezas de este lugar, muy pronto.</p>` : ''}</div>
         </article>`)}
       </div>
       <div class="bita-nav" aria-label="Lugares de la Bitácora"><button type="button" class="bita-arrow" data-bita-step="-1" aria-label="Lugar anterior"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -44,41 +44,41 @@ ${fill(FRAG.home_hero, { tagline: S['brand.tagline'] })}
     </div>
     <div class="bita-progress" aria-hidden="true">${['O', 'N', 'E', 'S'].map((d) => html`<span data-dir="${d}"${places[0]?.dir === d ? raw(' class="on"') : ''}>${d}</span>`)}</div>
   </div>
-</section>
+</section>`}
 
-<section class="colls" id="colecciones" aria-label="Colecciones">
+${isHidden(C, 'home_colls.0') ? '' : html`<section class="colls" id="colecciones" aria-label="Colecciones">
   <div class="wrap">
-    <div class="sec-h rv"><div class="t"><p class="eyebrow">${cols.length} colecciones</p><h2>Nuestras <span class="script">colecciones</span></h2></div><p>Una casa, cuatro historias. Todas hechas a mano en Margarita, con cadenas con baño de oro 18k.</p></div>
+    <div class="sec-h rv"><div class="t"><p class="eyebrow">${colsT[0]}</p><h2>${colsT[1]} <span class="script">${colsT[2]}</span></h2></div><p>${colsT[3]}</p></div>
     <div class="colls-grid">
-      ${cols.map((c, i) => html`<a class="coll t-${c.theme} coll-${i + 1}${c.slug === 'candy-girl' ? ' coll-candy' : ''}" href="${c.url}">
+      ${cols.map((c, i) => html`<a class="coll t-${c.theme} coll-${i + 1}${c.collage.length ? ' coll-candy' : ''}" href="${c.url}">
         <span class="coll-img">${c.card ? html`<img src="${c.card}" alt="" loading="lazy">` : ''}</span>
         <span class="coll-txt"><small>${c.kicker}${c.audience ? ` · ${c.audience}` : ''}</small><b>${c.name}</b><em>${c.tagline}</em><span class="coll-intro">${c.intro}</span><span class="coll-more">${c.count} piezas <span class="arr"></span></span></span>
-        ${c.slug === 'candy-girl' ? html`<span class="coll-girls" aria-hidden="true">${GIRLS.map((g) => html`<img src="/media/seed/cg-${g}-nina.webp" alt="" loading="lazy">`)}</span>` : ''}
+        ${c.collage.length ? html`<span class="coll-girls" aria-hidden="true">${c.collage.map((src) => html`<img src="${src}" alt="" loading="lazy">`)}</span>` : ''}
       </a>`)}
     </div>
   </div>
-</section>
+</section>`}
 
-<section class="coleccion" id="coleccion" aria-label="Piezas destacadas">
+${isHidden(C, 'home_feat.0') ? '' : html`<section class="coleccion" id="coleccion" aria-label="Piezas destacadas">
   <div class="wrap">
-    <div class="col-head rv"><h2>Alisios <span class="script">de</span> Margarita</h2><p>Una selección de la colección cápsula, hecha a mano bajo pedido. Pasa el cursor para ver cada pieza de cerca.</p></div>
-    <div class="col-links"><nav aria-label="Categorías del catálogo"><a href="/catalogo#collares">Collares</a><a href="/catalogo#pulseras">Pulseras</a><a href="/catalogo#sets">Sets y conjuntos</a><a href="/catalogo#ofertas">Ofertas</a></nav><a class="textlink" href="/coleccion/alisios-de-margarita">Ver toda la colección</a></div>
+    <div class="col-head rv"><h2>${feat[0]} <span class="script">${feat[1]}</span> ${feat[2]}</h2><p>${feat[3]}</p></div>
+    <div class="col-links"><nav aria-label="Categorías del catálogo">${cat.categories.filter((k) => k.count).slice(0, 4).map((k) => html`<a href="/catalogo#${k.slug}">${k.name}</a>`)}${cat.listed.some((p) => p.offer != null) ? html`<a href="/catalogo#ofertas">Ofertas</a>` : ''}</nav>${feat[4] ? html`<a class="textlink" href="${feat[5]}">${feat[4]}</a>` : ''}</div>
     <div class="grid" id="featured">${featured.map((p, i) => card(p, S, PATTERN[i % 5], i))}</div>
-    <div class="col-cta rv"><span class="big">${cat.listed.length}</span><div><h3>piezas en el catálogo</h3><p>Busca por colección, piedra, lugar o precio.</p></div><a class="btn btn-solid" href="/catalogo">Ver el catálogo completo <span class="arr"></span></a></div>
+    <div class="col-cta rv"><span class="big">${cat.listed.length}</span><div><h3>${feat[6]}</h3><p>${feat[7]}</p></div>${feat[8] ? html`<a class="btn btn-solid" href="${feat[9]}">${feat[8]} <span class="arr"></span></a>` : ''}</div>
   </div>
-</section>
+</section>`}
 
-${cat.looks.length ? html`<section class="looks-teaser" aria-label="Compra el look">
+${cat.looks.length && !isHidden(C, 'home_looks.0') ? html`<section class="looks-teaser" aria-label="Compra el look">
   <div class="wrap">
-    <div class="sec-h rv"><div class="t"><p class="eyebrow">Sets para combinar</p><h2>Compra <span class="script">el look</span></h2></div><p>Varios sets que quedan bien juntos. Llévate el look completo con descuento o elige solo las piezas que quieras.</p></div>
+    <div class="sec-h rv"><div class="t"><p class="eyebrow">${lk[0]}</p><h2>${lk[1]} <span class="script">${lk[2]}</span></h2></div><p>${lk[3]}</p></div>
     <div class="looks-stage" data-looks>${lookBoard(cat.looks[0], 0, cat.looks.length)}</div>
-    <div class="looks-more"><a class="btn btn-ghost" href="/compra-el-look">Ver los ${cat.looks.length} looks <span class="arr"></span></a></div>
+    ${lk[4] ? html`<div class="looks-more"><a class="btn btn-ghost" href="${lk[5]}">${lk[4]} <span class="arr"></span></a></div>` : ''}
   </div>
 </section>` : ''}
 
-${fill(FRAG.home_invite, boxVals)}
+${fill(renderPart('home_invite', C), boxVals)}
 ${coverageStrip(S)}
-${fill(FRAG.home_after, { lead: S['orders.lead_time_text'] })}`;
+${fill(renderPart('home_after', C), { lead: S['orders.lead_time_text'] })}`;
 }
 
 // ---------------------------------------------------------------- catálogo
@@ -99,7 +99,7 @@ export function catalogView({ S, cat }) {
   <div class="wrap">
     <label class="search" for="fSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="sr">Buscar</span><input id="fSearch" type="search" placeholder="Buscar pieza, piedra o lugar" autocomplete="off"></label>
     <div class="chips" id="catChips" role="group" aria-label="Categoría">
-      <button class="chip" data-cat="" aria-pressed="true">Todas</button><button class="chip" data-cat="collares" aria-pressed="false">Collares</button><button class="chip" data-cat="pulseras" aria-pressed="false">Pulseras</button><button class="chip" data-cat="sets" aria-pressed="false">Sets y conjuntos</button><button class="chip" data-cat="cajas" aria-pressed="false">Cajas</button>
+      <button class="chip" data-cat="" aria-pressed="true">Todas</button>${cat.categories.filter((k) => k.count).map((k) => html`<button class="chip" data-cat="${k.slug}" aria-pressed="false">${k.name}</button>`)}
     </div>
     <div class="tools">
       <button class="tbtn" id="filterBtn" aria-expanded="false" aria-controls="filterPanel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtros <b id="filterCount"></b></button>
@@ -130,7 +130,6 @@ export function catalogView({ S, cat }) {
 
 // ---------------------------------------------------------------- colección
 export function collectionView({ S, col, prods, groups, looks, others }) {
-  const isCandy = col.slug === 'candy-girl', isRel = col.slug === 'linea-religiosa';
   const grid = (list) => html`<div class="cat-grid">${list.map((p) => pcard(p, S))}</div>`;
   return html`
 <section class="col-hero t-${col.theme}" aria-label="${col.name}">
@@ -140,10 +139,10 @@ export function collectionView({ S, col, prods, groups, looks, others }) {
       <p class="eyebrow">${col.kicker}${col.audience ? ` · ${col.audience}` : ''}</p>
       <h1>${col.name}<span class="script">${col.tagline}</span></h1>
       <p class="lede">${col.intro}</p>
-      <p class="col-meta"><span>${col.count} piezas</span><span>Baño de oro 18k</span><span>Hecho a mano bajo pedido</span>${isRel ? html`<span>Cada set ${money(prods[0]?.unit || 0)}</span>` : ''}</p>
-      <a class="btn ${col.theme === 'arena' || col.theme === 'rosa' ? 'btn-solid' : 'btn-gold'}" href="#piezas">Ver las piezas <span class="arr"></span></a>
+      ${col.metaItems.length ? html`<p class="col-meta">${col.metaItems.map((t) => html`<span>${t.replace(/\{piezas\}/g, String(col.count)).replace(/\{precio\}/g, money(prods.length ? Math.min(...prods.map((x) => x.unit)) : 0))}</span>`)}</p>` : ''}
+      ${col.cta ? html`<a class="btn ${col.theme === 'arena' || col.theme === 'rosa' ? 'btn-solid' : 'btn-gold'}" href="#piezas">${col.cta} <span class="arr"></span></a>` : ''}
     </div>
-    ${isCandy ? html`<div class="col-hero-girls" aria-hidden="true">${GIRLS.map((g) => html`<img src="/media/seed/cg-${g}-nina.webp" alt="" loading="lazy">`)}</div>`
+    ${col.collage.length ? html`<div class="col-hero-girls" aria-hidden="true">${col.collage.map((src) => html`<img src="${src}" alt="" loading="lazy">`)}</div>`
     : html`<figure class="col-hero-media">${col.hero ? html`<img src="${col.hero}" alt="${col.name}" fetchpriority="high">` : ''}<span class="col-hero-checker" aria-hidden="true"><i></i><i></i><i></i><i></i></span></figure>`}
   </div>
 </section>
@@ -151,13 +150,13 @@ export function collectionView({ S, col, prods, groups, looks, others }) {
   <div class="wrap col-story-in">
     <svg class="rose" viewBox="0 0 100 100" aria-hidden="true"><use href="#rose"/></svg>
     <div class="col-story-text">${paras(col.story)}</div>
-    ${isRel ? html`<a class="textlink" href="/#lugar-valle-del-espiritu-santo">El Valle del Espíritu Santo en la Bitácora</a>` : ''}
-    ${isCandy ? html`<p class="kid-note"><b>Para las más pequeñas:</b> contienen piezas pequeñas. Recomendamos usarlas con supervisión de un adulto y guardarlas fuera del alcance de niños menores de 3 años.</p>` : ''}
+    ${col.linkText && col.linkUrl ? html`<a class="textlink" href="${col.linkUrl}">${col.linkText}</a>` : ''}
+    ${col.note ? html`<p class="kid-note">${col.note.includes(':') ? html`<b>${col.note.slice(0, col.note.indexOf(':') + 1)}</b>${col.note.slice(col.note.indexOf(':') + 1)}` : col.note}</p>` : ''}
   </div>
 </section>
 <section class="wrap col-pieces" id="piezas" aria-label="Piezas de ${col.name}">
   ${groups.length ? groups.map(([pl, items]) => html`<div class="place-group t-dir-${pl.dir}" id="lugar-${pl.slug}">
-      <header class="pg-head">${pl.photo ? html`<img src="${pl.photo}" alt="${pl.name}" loading="lazy">` : ''}<div><p class="eyebrow"><b>${pl.dir}</b> ${pl.dirName} · ${pl.region}</p><h2>${pl.name}<span class="script">${pl.subtitle}</span></h2><p>${pl.story}</p></div></header>
+      ${pl.other ? html`<header class="pg-head"><div><h2>${pl.name}</h2></div></header>` : html`<header class="pg-head">${pl.photo ? html`<img src="${pl.photo}" alt="${pl.name}" loading="lazy">` : ''}<div><p class="eyebrow"><b>${pl.dir}</b> ${pl.dirName} · ${pl.region}</p><h2>${pl.name}<span class="script">${pl.subtitle}</span></h2><p>${pl.story}</p></div></header>`}
       ${grid(items)}
     </div>`) : grid(prods)}
 </section>
@@ -244,9 +243,9 @@ export function looksView({ cat }) {
 }
 
 // ---------------------------------------------------------------- páginas fijas con fragmentos
-export const boxView = ({ S, box }) => fill(FRAG.caja, { boxUnit: money(box.unit).replace(',00', ''), boxPrice: money(box.price), boxOff: box.offPct, boxPer: money(box.perPiece), lead: S['orders.lead_time_text'] });
-export const customView = ({ S }) => fill(FRAG.personalizada, { wa: S['contact.whatsapp_display'] });
-export function programsView({ S }) {
+export const boxView = ({ S, box, C }) => fill(renderPart('caja', C), { boxUnit: money(box.unit).replace(',00', ''), boxPrice: money(box.price), boxOff: box.offPct, boxPer: money(box.perPiece), lead: S['orders.lead_time_text'] });
+export const customView = ({ S, C }) => fill(renderPart('personalizada', C), { wa: S['contact.whatsapp_display'] });
+export function programsView({ S, C }) {
   let seed = 7;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   const cells = [];
@@ -256,7 +255,7 @@ export function programsView({ S }) {
     if (fin) { const rr = r < 3 ? r : r - 6, cc = c < 3 ? c : c - 6; on = rr !== 1 || cc !== 1 ? rr === 0 || rr === 2 || cc === 0 || cc === 2 : true; } else on = rnd() < 0.5;
     cells.push(on ? '<i></i>' : '<i class="o"></i>');
   }
-  return fill(FRAG.programas, { wa: S['contact.whatsapp_display'], qr: raw(cells.join('')), commission: S['programs.a.commission_pct'],
+  return fill(renderPart('programas', C), { wa: S['contact.whatsapp_display'], qr: raw(cells.join('')), commission: S['programs.a.commission_pct'],
     payout: money(Number(S['programs.payout_min_usd'] || 0) * 100).replace(',00', '') });
 }
 

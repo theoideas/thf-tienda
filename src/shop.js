@@ -9,6 +9,7 @@ import { html } from './lib/html.js';
 import { amountDue, methodDetails, orderLink } from './lib/orders.js';
 import { catalog, mediaUrl } from './lib/repo.js';
 import { clampStore, pct } from './lib/pricing.js';
+import { storeLink } from './lib/partners.js';
 import { currentRate, toBs } from './lib/rates.js';
 import * as AL from './lib/aliadas.js';
 import { clientIp, rateLimited, safeEqual, sha256, turnstileOk, verifyPassword } from './lib/security.js';
@@ -51,7 +52,10 @@ export async function orderPage(c, code, { token = null, viaAccount = null } = {
   });
   const waHelp = o.close_mode === 'whatsapp' && ['creado'].includes(o.status) ? await waUrl(db, o.wa_message) : await waUrl(db, `Hola, tengo una consulta sobre mi pedido ${o.code}.`);
   const body = SV.orderView({ o, lines, links, S, pm, methods, payments, pickup: zone?.kind === 'retiro' ? zone : null, token: okTok ? tok : '', canPay, waHelp });
-  const res = await render(c, { page: 'pedido', title: `Pedido ${o.code} · ${S['brand.name']}`, desc: 'Estado y pago de tu pedido', noindex: true, body });
+  // Pedido hecho en la tienda de una aliada: se ve con el diseño de su tienda, sin el menú de la tienda principal
+  const sp = o.partner_id && o.attribution_source === 'tienda' ? await db.first("SELECT * FROM partners WHERE id=? AND kind='emprendedora'", [o.partner_id]) : null;
+  const store = sp ? storeShell(c, sp) : null;
+  const res = await render(c, { page: 'pedido', title: `Pedido ${o.code} · ${store ? store.title : S['brand.name']}`, desc: 'Estado y pago de tu pedido', noindex: true, body, store, extra: store ? { storeHome: store.home } : {} });
   res.headers.set('Cache-Control', 'no-store');
   res.headers.set('Referrer-Policy', 'no-referrer');
   return res;
@@ -228,9 +232,11 @@ export async function account(c) {
 // ---------------------------------------------------------------- enlace personal de embajadora: /a/CODIGO[/ruta]
 export async function refLink(c, code, rest) {
   const { db } = c;
-  const p = await db.first("SELECT id, code FROM partners WHERE code=? AND status='activa'", [String(code).toUpperCase()]);
+  const p = await db.first("SELECT id, code, kind, slug FROM partners WHERE code=? AND status='activa'", [String(code).toUpperCase()]);
   const dest = /^\/[a-z0-9\-/]*$/.test(rest || '') && !rest.startsWith('//') ? rest : '/';
   if (!p) return redirect(dest, 302);
+  // Las aliadas no tienen enlace a la tienda principal: un enlace suyo lleva a su propia tienda
+  if (p.kind === 'emprendedora') return p.slug ? redirect(storeLink(c.mainBase || c.base, p, await db.settings()), 302, { 'X-Robots-Tag': 'noindex' }) : redirect('/', 302);
   const days = Number(await db.setting('programs.attribution_days', 30)) || 30;
   const qs = new URLSearchParams({ ref: p.code });
   for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) { const v = c.url.searchParams.get(k); if (v) qs.set(k, v.slice(0, 80)); }
@@ -271,7 +277,7 @@ export async function campaignPage(c, slug) {
   const cat = await catalog(db, { fresh: !!preview });
   const S = await db.settings();
   let prods = cat.listed;
-  if (camp.scope === 'coleccion') prods = prods.filter((p) => p.collectionId === camp.collection_id);
+  if (camp.scope === 'coleccion') prods = prods.filter((p) => p.collectionIds.includes(camp.collection_id));
   else if (camp.scope === 'piezas') prods = prods.filter((p) => camp.productIds.has(p.id));
   else if (camp.scope === 'ninguno') prods = cat.listed.filter((p) => p.featured || p.bundle).concat(cat.listed.filter((p) => !p.featured && !p.bundle)).slice(0, 24);
   const res = await render(c, { page: 'temporada', title: `${camp.banner_title || camp.name} · ${S['brand.name']}`, desc: camp.banner_text || camp.page_intro, og: camp.photo,
@@ -300,10 +306,17 @@ export async function storePage(c, slug) {
     return { ...x, img, unit, price: unit, offer: null, mayor: null, campaign: '', offPct: 0 };
   });
   const order = (slug2) => { const i = AL.BASIC_CATS.indexOf(slug2); return i < 0 ? 99 : i; };
-  const cats = [...new Map(prods.filter((x) => x.cat).map((x) => [x.cat, { slug: x.cat, name: x.catName }])).values()].sort((x, y) => order(x.slug) - order(y.slug));
+  const catName = new Map(cat.categories.map((k) => [k.slug, k.name]));
+  const cats = [...new Map(prods.flatMap((x) => (x.cats && x.cats.length ? x.cats : x.cat ? [x.cat] : [])).map((k) => [k, { slug: k, name: catName.get(k) || k }])).values()].sort((x, y) => order(x.slug) - order(y.slug));
   const banner = p.store_banner_id ? opts.banners.find((x) => x.id === p.store_banner_id) || null : null;
-  const title = p.store_title || `La tienda de ${p.name.split(' ')[0]}`;
-  const store = { home: `/e/${p.slug}`, title, subtitle: p.store_subtitle || '', bio: p.store_bio || '', owner: p.name.split(' ')[0], cats, css: AL.storeCss(p) };
+  const store = { ...storeShell(c, p), cats };
+  const title = store.title;
   return render(c, { page: 'tienda', title: `${title} · ${S['brand.name']}`, desc: p.store_bio || p.store_subtitle || '', og: banner?.url,
-    body: SV.storeView({ p, prods, S, store, banner }), products: prods, extra: { store: p.slug, storeName: title }, noindex: false, store });
+    body: SV.storeView({ p, prods, S, store, banner }), products: prods, extra: { store: p.slug, storeName: title, storeHome: store.home }, noindex: false, store });
+}
+
+// Lo que necesita la cabecera y el pie de la tienda de una aliada (su nombre, su inicio, sus colores)
+function storeShell(c, p) {
+  const title = p.store_title || `La tienda de ${p.name.split(' ')[0]}`;
+  return { home: c.onAliada ? `/${p.slug}` : `/e/${p.slug}`, title, subtitle: p.store_subtitle || '', bio: p.store_bio || '', owner: p.name.split(' ')[0], cats: [], css: AL.storeCss(p) };
 }

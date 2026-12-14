@@ -107,7 +107,7 @@ function track(type, extra) {
   } catch (e) {}
 }
 safe(() => {
-  track('page');
+  track('page', D.store && D.page === 'tienda' ? { store: D.store } : undefined);
   const pp = $('.pp-info[data-product]'); if (pp) track('view_item', { product: pp.dataset.product });
   document.addEventListener('click', (e) => { const a = e.target.closest('a[href*="/ir/whatsapp"],a[href*="wa.me"]'); if (a) track('wa_click'); }, true);
 }, 'analytics');
@@ -274,7 +274,7 @@ function pricesHTML(p) {
 function colorPickHTML(p, name) {
   const on = p.colors ? p.colors.items.filter((x) => x.on) : [];
   if (!on.length) return '';
-  return `<fieldset class="vpick ${p.colors.shape === 'square' ? 'square' : 'circle'}" data-vpick><legend>${esc(p.colors.label)}: <b data-vpick-name>${esc(on[0].name)}</b></legend><div>${on.map((x, i) => `<label title="${esc(x.name)}"><input type="radio" name="${name}" value="${esc(x.name)}"${i ? '' : ' checked'}><span style="--sw:${/^#[0-9a-f]{6}$/i.test(x.hex) ? x.hex : '#ccc'}"></span><em>${esc(x.name)}</em></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="vpick ${p.colors.shape === 'square' ? 'square' : 'circle'}" data-vpick><legend>${esc(p.colors.label)}${p.colors.names !== false ? ': ' : ''}<b${p.colors.names !== false ? '' : ' class="sr"'} data-vpick-name>${esc(on[0].name)}</b></legend><div>${on.map((x, i) => `<label${p.colors.names !== false ? ` data-tip="${esc(x.name)}"` : ''}><input type="radio" name="${name}" value="${esc(x.name)}"${i ? '' : ' checked'}><span style="--sw:${/^#[0-9a-f]{6}$/i.test(x.hex) ? x.hex : '#ccc'}"></span><em>${esc(x.name)}</em></label>`).join('')}</div></fieldset>`;
 }
 const pickedColor = (root, name) => { const r = root && root.querySelector(`input[name="${name}"]:checked`); return r ? r.value : ''; };
 document.addEventListener('change', (e) => { const r = e.target.closest('[data-vpick] input[type=radio]'); if (!r) return; const n = r.closest('[data-vpick]').querySelector('[data-vpick-name]'); if (n) n.textContent = r.value; });
@@ -322,7 +322,9 @@ function addLine(l) {
 }
 function addProduct(p, variant, qty, color) {
   const on = p.colors ? p.colors.items.filter((x) => x.on) : [];
-  addLine({ kind: 'product', id: p.id, slug: p.slug, name: p.name, img: p.img.main, sku: p.sku, variant: variant || '', color: color || (on[0] ? on[0].name : ''), qty: qty || 1, unit: p.unit, bundle: !!p.bundle });
+  const cname = color || (on[0] ? on[0].name : '');
+  const hex = (on.find((x) => x.name === cname) || {}).hex || '';
+  addLine({ kind: 'product', id: p.id, slug: p.slug, name: p.name, img: p.img.main, sku: p.sku, variant: variant || '', color: cname, hex: /^#[0-9a-f]{6}$/i.test(hex) ? hex : '', cname: !p.colors || p.colors.names !== false, qty: qty || 1, unit: p.unit, bundle: !!p.bundle });
 }
 function refreshCount() { const n = cart.lines.reduce((a, l) => a + l.qty, 0); const cc = $('#cartCount'); if (cc) { cc.textContent = n; cc.dataset.n = n; } }
 let quoteSeq = 0, lastQuote = null, quoteErr = '';
@@ -354,7 +356,7 @@ async function renderCart() {
   refreshCount();
   const body = $('#cartBody'), foot = $('#cartFoot');
   if (!cart.lines.length) {
-    body.innerHTML = `<div class="cart-empty"><h4>Tu pedido está vacío</h4><p>Elige una pieza del catálogo para empezar.</p><p style="margin-top:22px"><a class="btn btn-ghost" href="/catalogo">Ver el catálogo</a></p></div>`;
+    body.innerHTML = `<div class="cart-empty"><h4>Tu pedido está vacío</h4><p>Elige una pieza ${D.storeHome ? 'de la tienda' : 'del catálogo'} para empezar.</p><p style="margin-top:22px"><a class="btn btn-ghost" href="${D.storeHome ? esc(D.storeHome) : '/catalogo'}">${D.storeHome ? 'Ver las piezas' : 'Ver el catálogo'}</a></p></div>`;
     foot.innerHTML = ''; return;
   }
   body.classList.add('loading');
@@ -363,7 +365,7 @@ async function renderCart() {
   const q = lastQuote;
   const lines = cart.lines.map((l, i) => {
     const ql = q && q.lines[i];
-    return `<div class="cline"><img src="${esc(l.img || '')}" alt=""><div><h4>${esc(l.name)}</h4><small>${esc([l.color, l.variant, l.sku].filter(Boolean).join(' · '))}</small>
+    return `<div class="cline"><img src="${esc(l.img || '')}" alt=""><div><h4>${esc(l.name)}</h4><small>${l.hex ? `<i class="cdot" style="--sw:${l.hex}" role="img" aria-label="${esc(l.color)}"></i>` : ''}${esc([l.hex && l.cname === false ? '' : l.color, l.variant, l.sku].filter(Boolean).join(' · '))}</small>
       ${l.kind !== 'digital' ? `<div class="qty"><button aria-label="Menos" data-cq="${i}" data-d="-1">−</button><input value="${l.qty}" aria-label="Cantidad de ${esc(l.name)}" data-ci="${i}" inputmode="numeric"><button aria-label="Más" data-cq="${i}" data-d="1">+</button></div>` : '<small>Descarga digital</small>'}
       <button class="rm" data-rm="${i}">Quitar</button></div>
       <div class="amt">${ql ? money(ql.total) : '—'}<small>${ql ? `${money(ql.unit)} c/u · ${{ detal: 'detal', mayor: 'mayor', caja: 'caja', look: 'look', digital: 'digital' }[ql.priceKind]}` : ''}</small></div></div>`;
@@ -382,10 +384,10 @@ async function renderCart() {
    <div class="cart-opts">
      ${!q || q.physical ? `<div class="field"><label for="cZone">Entrega</label><select id="cZone">${zones.map((z) => `<option value="${esc(z.code)}"${q && z.code === q.zone.code ? ' selected' : ''}>${esc(z.name)}${z.eta ? ' · ' + esc(z.eta) : ''}</option>`).join('')}</select></div>` : ''}
      <div class="field"><label for="cPay">Método de pago preferido</label><select id="cPay">${pays.filter((p) => !p.islandOnly || island || (q && !q.physical)).map((p) => `<option value="${esc(p.code)}"${q && p.code === q.pay.code ? ' selected' : ''}>${esc(p.name)}${p.adj > 0 ? ` (+${p.adj / 100} %)` : p.adj < 0 ? ` (−${-p.adj / 100} %)` : ''}</option>`).join('')}</select></div>
-     ${cart.store ? `<p class="cart-store">Compras en la tienda de <b>${esc(cart.storeName || cart.store)}</b> · <button type="button" class="textlink" id="cStoreOff">Comprar en la tienda principal</button></p>`
+     ${cart.store ? `<p class="cart-store">Compras en la tienda de <b>${esc(cart.storeName || cart.store)}</b>${D.storeHome ? '' : ' · <button type="button" class="textlink" id="cStoreOff">Comprar en la tienda principal</button>'}</p>`
        : `<div class="field"><label for="cCode">Código de embajadora (opcional)</label><input id="cCode" value="${esc(cart.code)}" placeholder="Ej. MARIA10" autocomplete="off" maxlength="24"></div>`}
      <div class="field"><label for="cCoupon">Cupón de descuento (opcional)</label><div class="coupon-row"><input id="cCoupon" value="${esc(cart.coupon || '')}" placeholder="Escribe tu cupón" autocomplete="off" maxlength="24"><button type="button" class="btn btn-ghost" id="cCouponGo">Aplicar</button></div>
-       ${q && q.coupon ? (q.coupon.ok ? `<small class="ok">Cupón ${esc(q.coupon.code)} aplicado${q.coupon.description ? ' · ' + esc(q.coupon.description) : ''}</small>` : `<small class="bad">${esc(q.coupon.error)}${q.coupon.needsLogin ? ' <a href="/cuenta">Entrar</a>' : ''}</small>`) : ''}</div>
+       ${q && q.coupon ? (q.coupon.ok ? `<small class="ok">Cupón ${esc(q.coupon.code)} aplicado${q.coupon.description ? ' · ' + esc(q.coupon.description) : ''}</small>` : `<small class="bad">${esc(q.coupon.error)}${q.coupon.needsLogin && !D.storeHome ? ' <a href="/cuenta">Entrar</a>' : ''}</small>`) : ''}</div>
    </div>
    ${q ? `<div class="totals"><div><span>Subtotal${q.mayor ? ' (mayor)' : ''}</span><span>${money(q.subtotal)}</span></div>${q.physical ? `<div><span>Envío · ${esc(q.zone.name.replace('Delivery · ', ''))}</span><span>${esc(q.shippingLabel)}</span></div>` : ''}${q.discount ? `<div><span>${esc(q.discountLabel || 'Descuento')}</span><span>−${money(q.discount)}</span></div>` : ''}${q.adj ? `<div><span>${q.adj > 0 ? 'Recargo' : 'Descuento'} ${esc(q.pay.name)}</span><span>${money(q.adj)}</span></div>` : ''}<div class="total"><span>Total</span><span>${money(q.total)} <small>USD</small></span></div></div>` : ''}`;
   foot.innerHTML = q ? `<button class="btn btn-gold" id="toCheckout">${CO.mode === 'whatsapp' ? 'Finalizar por WhatsApp' : 'Continuar al pago'} <span class="arr"></span></button><p class="antiscam">${CO.mode === 'whatsapp' ? 'El pago se coordina únicamente con THF por el WhatsApp oficial.' : 'Pagas solo a THF, con los datos oficiales de la pantalla de tu pedido.'} Ninguna embajadora o emprendedora recibe pagos.</p>` : '';
@@ -424,12 +426,12 @@ async function openCheckout() {
   const addr = q.physical ? `<div class="grid2"><div class="field"><label for="coState">Estado</label><select id="coState"><option value="">Elige</option>${STATES.map((x) => opt(x, (me && me.state) || saved.state || '')).join('')}</select></div>
      <div class="field"><label for="coCity">Ciudad</label><input id="coCity" maxlength="60" autocomplete="address-level2" value="${esc((me && me.city) || saved.city || '')}"></div></div>
      <div class="field"><label for="coAddr">Dirección o punto de entrega</label><input id="coAddr" required autocomplete="street-address" maxlength="200" value="${esc((me && me.address) || saved.address || '')}"></div>` : '';
-  const who = me ? `<p class="co-me">Compras con tu cuenta: <b>${esc(me.name)}</b> · ${esc(me.email)} <a class="textlink" href="/cuenta/datos">Mis datos</a></p>`
+  const who = me ? `<p class="co-me">Compras con tu cuenta: <b>${esc(me.name)}</b> · ${esc(me.email)} ${D.storeHome ? '' : '<a class="textlink" href="/cuenta/datos">Mis datos</a>'}</p>`
     : `<div class="grid2"><div class="field"><label for="coName">Nombre y apellido</label><input id="coName" required autocomplete="name" maxlength="80" value="${esc(saved.name || '')}"></div><div class="field"><label for="coTel">WhatsApp o teléfono</label><input id="coTel" required inputmode="tel" autocomplete="tel" placeholder="0414 000 0000" maxlength="30" value="${esc(saved.phone || '')}"></div></div>
      <div class="grid2"><div class="field"><label for="coDoc">Cédula o RIF${CO.doc ? '' : ' (opcional)'}</label><div class="doc"><select id="coDocT" aria-label="Tipo de documento">${['V', 'E', 'J', 'P'].map((t) => opt(t, saved.docType || 'V')).join('')}</select><input id="coDoc" inputmode="numeric" maxlength="10" value="${esc(saved.docNumber || '')}"${CO.doc ? ' required' : ''}></div></div>
      <div class="field"><label for="coMail">Correo${CO.email ? '' : ' (opcional)'}</label><input id="coMail" type="email" autocomplete="email" maxlength="120" value="${esc(saved.email || '')}"${CO.email ? ' required' : ''}></div></div>`;
   card.innerHTML = `<p class="eyebrow" style="color:var(--oro-texto)">Paso 1 de 2</p><h3>Tus datos</h3>
-   ${me ? '' : '<p class="co-acct">¿Ya tienes cuenta? <a class="textlink" href="/cuenta?msg=Entra%20y%20vuelve%20a%20tu%20pedido">Entra</a> y tus datos se completan solos.</p>'}
+   ${me || D.storeHome ? '' : '<p class="co-acct">¿Ya tienes cuenta? <a class="textlink" href="/cuenta?msg=Entra%20y%20vuelve%20a%20tu%20pedido">Entra</a> y tus datos se completan solos.</p>'}
    <form id="coForm" novalidate><div style="display:grid;gap:12px">
    ${who}${addr}
    <div class="field"><label for="coNotes">Notas (opcional)</label><textarea id="coNotes" rows="2" maxlength="400"></textarea></div>
@@ -518,20 +520,22 @@ safe(() => {
   const items = cards.map((el, i) => ({ el, i, p: P.get(el.dataset.slug) })).filter((x) => x.p);
   const PAGE_SIZE = 24;
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  items.forEach((x) => { x.txt = norm([x.p.name, x.p.type, x.p.stone, x.p.place, x.p.collectionName, x.p.detail, x.p.story].join(' ')); });
+  const arr = (p, k, one) => (p[k] && p[k].length ? p[k] : p[one] ? [p[one]] : []);
+  items.forEach((x) => { x.cols = arr(x.p, 'cols', 'collection'); x.cats = arr(x.p, 'cats', 'cat'); x.places = arr(x.p, 'places', 'place'); x.dirs = arr(x.p, 'dirs', 'dir');
+    x.txt = norm([x.p.name, x.p.type, x.p.stone, ...x.places, x.p.collectionName, x.p.detail, x.p.story].join(' ')); });
   const maxPrice = Math.ceil(Math.max(...items.map((x) => x.p.unit), 500) / 500) * 5;
   const st = { col: '', cat: '', stone: '', place: '', dir: '', max: maxPrice, offer: false, q: '', sort: 'destacados', shown: PAGE_SIZE };
   const uniq = (k) => [...new Set(items.map((x) => x.p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   $('#fStone').insertAdjacentHTML('beforeend', uniq('stone').map((s) => `<option>${esc(s)}</option>`).join(''));
-  $('#fPlace').insertAdjacentHTML('beforeend', uniq('place').map((s) => `<option>${esc(s)}</option>`).join(''));
+  $('#fPlace').insertAdjacentHTML('beforeend', [...new Set(items.flatMap((x) => x.places))].sort((a, b) => a.localeCompare(b, 'es')).map((s) => `<option>${esc(s)}</option>`).join(''));
   const pr = $('#fMax'); pr.max = maxPrice; pr.value = maxPrice;
-  $$('#catChips .chip').forEach((c) => { const k = c.dataset.cat; if (k) { const n = items.filter((x) => x.p.cat === k).length; const s = document.createElement('i'); s.textContent = n; c.appendChild(s); c.classList.toggle('zero', !n); } });
+  $$('#catChips .chip').forEach((c) => { const k = c.dataset.cat; if (k) { const n = items.filter((x) => x.cats.includes(k)).length; const s = document.createElement('i'); s.textContent = n; c.appendChild(s); c.classList.toggle('zero', !n); } });
   const empty = document.createElement('div'); empty.className = 'cat-empty'; empty.hidden = true;
   empty.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#rose"/></svg><h3>Ninguna pieza coincide</h3><p>Prueba con menos filtros o con otra palabra.</p><button class="btn btn-ghost" data-clear>Ver todas las piezas</button>`;
   grid.appendChild(empty);
   const filtered = () => {
     const q = norm(st.q.trim());
-    let l = items.filter(({ p, txt }) => (!st.col || p.collection === st.col) && (!st.cat || p.cat === st.cat) && (!st.stone || p.stone === st.stone) && (!st.place || p.place === st.place) && (!st.dir || p.dir === st.dir) && p.unit <= st.max * 100 && (!st.offer || p.offer != null) && (!q || q.split(/\s+/).every((w) => txt.includes(w))));
+    let l = items.filter(({ p, txt, cols, cats, places, dirs }) => (!st.col || cols.includes(st.col)) && (!st.cat || cats.includes(st.cat)) && (!st.stone || p.stone === st.stone) && (!st.place || places.includes(st.place)) && (!st.dir || dirs.includes(st.dir)) && p.unit <= st.max * 100 && (!st.offer || p.offer != null) && (!q || q.split(/\s+/).every((w) => txt.includes(w))));
     const s = { precio_asc: (a, b) => a.p.unit - b.p.unit, precio_desc: (a, b) => b.p.unit - a.p.unit, nombre: (a, b) => a.p.name.localeCompare(b.p.name, 'es') }[st.sort];
     return s ? [...l].sort(s) : [...l].sort((a, b) => (b.p.featured - a.p.featured) || a.i - b.i);
   };
@@ -540,7 +544,7 @@ safe(() => {
     const a = [];
     const col = (D.collections || []).find((c) => c.slug === st.col);
     if (col) a.push(['col', col.name]);
-    if (st.cat) a.push(['cat', $(`#catChips [data-cat="${st.cat}"]`).firstChild.textContent.trim()]);
+    if (st.cat) a.push(['cat', $(`#catChips [data-cat="${st.cat}"]`)?.firstChild?.textContent.trim() || ((D.categories || []).find((k) => k.slug === st.cat) || {}).name || st.cat]);
     if (st.stone) a.push(['stone', st.stone]); if (st.place) a.push(['place', st.place]); if (st.dir) a.push(['dir', DIRS[st.dir]]);
     if (st.max < maxPrice) a.push(['max', 'Hasta $' + st.max]); if (st.offer) a.push(['offer', 'En oferta']); if (st.q) a.push(['q', '“' + st.q + '”']);
     $('#activeFilters').innerHTML = a.length ? a.map(([k, t]) => `<button class="afilter" data-k="${k}">${esc(t)} <span aria-hidden="true">✕</span><span class="sr">Quitar filtro</span></button>`).join('') + '<button class="afilter clear" data-k="all">Limpiar todo</button>' : '';
@@ -574,7 +578,7 @@ safe(() => {
   fb.onclick = () => tog(!fp.classList.contains('open')); $('#filterDone').onclick = () => tog(false);
   const fromUrl = () => {
     const h = decodeURIComponent(location.hash.slice(1));
-    if (['collares', 'pulseras', 'sets', 'cajas'].includes(h)) st.cat = h;
+    if ((D.categories || []).some((k) => k.slug === h) || ['collares', 'pulseras', 'sets', 'cajas'].includes(h)) st.cat = h;
     else if ((D.collections || []).some((c) => c.slug === h)) st.col = h;
     else if (h === 'ofertas') { st.offer = true; $('#fOffer').checked = true; }
     const q = new URLSearchParams(location.search).get('q'); if (q) { st.q = q.slice(0, 60); $('#fSearch').value = st.q; }
@@ -1023,7 +1027,7 @@ safe(() => {
   const navs = $$('[data-store-nav]'); if (!navs.length) return;
   const cards = $$('.st-card');
   const show = (cat) => {
-    cards.forEach((c) => { c.hidden = !!cat && c.dataset.cat !== cat; });
+    cards.forEach((c) => { c.hidden = !!cat && !c.dataset.cat.split(' ').includes(cat); });
     navs.forEach((n) => $$('a[data-cat]', n).forEach((a) => { if (a.dataset.cat === cat) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }));
   };
   navs.forEach((n) => n.addEventListener('click', (e) => {
@@ -1033,7 +1037,7 @@ safe(() => {
     const g = $('#piezas'); g && g.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h && cards.some((c) => c.dataset.cat === h)) show(h);
+  if (h && cards.some((c) => c.dataset.cat.split(' ').includes(h))) show(h);
 }, 'tienda-aliada');
 
 /* ---------- Cuenta regresiva de temporadas ---------- */
@@ -1073,4 +1077,12 @@ safe(() => { const els = $$('.rv'); if (!('IntersectionObserver' in window)) { e
 
 /* ---------- Cursor ---------- */
 safe(() => { if (!matchMedia('(hover:hover) and (pointer:fine)').matches || RM.matches) return; const c = $('#cursor'); if (!c) return; let x = 0, y = 0, cx = 0, cy = 0; addEventListener('mousemove', (e) => { x = e.clientX; y = e.clientY; c.classList.toggle('big', !!e.target.closest('a,button,select,input,summary,.card,.pcard')); }, { passive: true }); const tick = () => { cx += (x - cx) * 0.2; cy += (y - cy) * 0.2; c.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(tick); }; tick(); }, 'cursor');
+
 })();
+
+/* Nombre de la piedra al pasar el cursor; en pantallas táctiles se muestra un momento al tocar el color */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tip]'); if (!t) return;
+  document.querySelectorAll('.tip-on').forEach((x) => x !== t && x.classList.remove('tip-on'));
+  t.classList.add('tip-on'); clearTimeout(t._tip); t._tip = setTimeout(() => t.classList.remove('tip-on'), 1600);
+});

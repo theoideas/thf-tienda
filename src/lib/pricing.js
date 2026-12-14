@@ -2,6 +2,7 @@
 // Orden: precio de la pieza (oferta o temporada, gana el menor) → precio al mayor si aplica → tienda de aliada →
 // descuento (cupón o código de embajadora, nunca los dos) → envío → recargo o descuento del método de pago.
 import { activeCampaigns, campaignPrice } from './campaigns.js';
+import { attachCols } from './membership.js';
 import { couponCode } from './validate.js';
 import { readColors } from './variants.js';
 
@@ -36,6 +37,7 @@ export async function lookPrice(db, lookId, camps = []) {
   const items = await db.all(`SELECT li.qty AS look_qty, p.* FROM look_items li JOIN products p ON p.id=li.product_id
                               WHERE li.look_id=? AND p.status='published' ORDER BY li.sort`, [lookId]);
   if (items.length < 2) return null;
+  await attachCols(db, items);
   const full = items.reduce((a, i) => a + unitRetail(i, camps) * i.look_qty, 0);
   const discount = pct(full, lk.discount_bps);
   return { full, discount, price: full - discount, items, look: lk };
@@ -49,7 +51,8 @@ export async function findPartner(db, { code = '', store = '' } = {}) {
   }
   const c = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (c.length >= 3) {
-    const p = await db.first("SELECT * FROM partners WHERE code=? AND status='activa'", [c]);
+    // Código o enlace en la tienda principal: solo embajadoras (las aliadas venden únicamente en su tienda)
+    const p = await db.first("SELECT * FROM partners WHERE code=? AND status='activa' AND kind<>'emprendedora'", [c]);
     if (p) return { partner: p, source: 'codigo' };
   }
   return null;
@@ -69,7 +72,7 @@ export async function couponCheck(db, code, { subtotal, mayor, lines, customerId
   if (c.max_uses != null && c.uses >= c.max_uses) return { error: 'Ese cupón ya se agotó.' };
   if (c.retail_only && mayor) return { error: 'Los cupones no aplican a pedidos al mayor.' };
   if (c.customer_id && c.customer_id !== customerId) return { error: 'Ese cupón es personal: inicia sesión con la cuenta a la que pertenece.', needsLogin: !customerId };
-  const eligible = lines.filter((l) => l.kind !== 'digital' && (!c.collection_id || l.collectionId === c.collection_id)).reduce((a, l) => a + l.total, 0);
+  const eligible = lines.filter((l) => l.kind !== 'digital' && (!c.collection_id || l.collectionId === c.collection_id || (l.collectionIds || []).includes(c.collection_id))).reduce((a, l) => a + l.total, 0);
   if (!eligible) return { error: c.collection_id ? 'Ese cupón es para otra colección.' : 'Ese cupón no aplica a este pedido.' };
   if (c.min_subtotal_cents != null && subtotal < c.min_subtotal_cents) return { error: `Ese cupón aplica desde ${money(c.min_subtotal_cents)}.` };
   let discount = 0, freeShipping = false;
@@ -100,7 +103,11 @@ export async function quote(db, cart, { customerId = null } = {}) {
   });
   const prodCache = new Map();
   const getP = async (id) => {
-    if (!prodCache.has(id)) prodCache.set(id, await db.first("SELECT * FROM products WHERE id=? AND status='published'", [id]));
+    if (!prodCache.has(id)) {
+      const row = await db.first("SELECT * FROM products WHERE id=? AND status='published'", [id]);
+      if (row) await attachCols(db, [row]);
+      prodCache.set(id, row);
+    }
     return prodCache.get(id);
   };
   let loose = 0;
@@ -138,7 +145,7 @@ export async function quote(db, cart, { customerId = null } = {}) {
       else [unit, kind] = [retail, 'detal'];
       const campaign = kind === 'detal' && cp && cp.price === retail ? cp.campaign : null;
       if (campaign) usedCamps.add(campaign.id);
-      out.push({ kind: 'product', id: p.id, slug: p.slug, name: p.name, sku: p.sku, variant: label, color, size: variant, qty: l.qty, unit, total: unit * l.qty, priceKind: kind, collectionId: p.collection_id,
+      out.push({ kind: 'product', id: p.id, slug: p.slug, name: p.name, sku: p.sku, variant: label, color, size: variant, qty: l.qty, unit, total: unit * l.qty, priceKind: kind, collectionId: p.collection_id, collectionIds: p._cols,
         snapshot: { color: color || undefined, size: variant || undefined, price: p.price_cents, offer: p.offer_cents, wholesale: p.wholesale_cents, cost: p.cost_cents, prodCost: p.prod_cost_cents, mayor, wholesaleMin,
           campaign: campaign ? { id: campaign.id, slug: campaign.slug, bps: campaign.discount_bps } : null, store: storeP ? storeP.id : null } });
     } else if (l.kind === 'look') {

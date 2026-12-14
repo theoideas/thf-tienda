@@ -1,7 +1,7 @@
 // Portal de afiliadas: /afiliadas (entrar), /afiliadas/acceso?t= (crear contraseña), /afiliadas/panel, /afiliadas/precios, /afiliadas/qr.svg, /afiliadas/salir
 import { acctCookie, checkLogin, endSession, hashPw, loadAccount, startSession } from './lib/accounts.js';
 import { nowIso } from './lib/db.js';
-import { balance, commissionRule, partnerLink, storeLink } from './lib/partners.js';
+import { aliadaHost, balance, commissionRule, partnerLink, storeLink } from './lib/partners.js';
 import { clampStore } from './lib/pricing.js';
 import { qrSvg } from './lib/qr.js';
 import { clientIp, rateLimited, safeEqual, sha256 } from './lib/security.js';
@@ -15,7 +15,7 @@ export async function dashboardData(c, p) {
   const { db } = c;
   const S = await db.settings();
   const [clicks, orders, sales, bal, ledger, list] = await Promise.all([
-    db.n("SELECT COUNT(*) n FROM events WHERE partner_id=? AND type='ref_click'", [p.id]),
+    db.n(`SELECT COUNT(*) n FROM events WHERE partner_id=? AND type='${p.kind === 'emprendedora' ? 'page' : 'ref_click'}'`, [p.id]),
     db.n("SELECT COUNT(*) n FROM orders WHERE partner_id=? AND status NOT IN ('expirado')", [p.id]),
     db.n("SELECT COALESCE(SUM(subtotal_cents-discount_cents),0) n FROM orders WHERE partner_id=? AND status IN ('pagado','en_produccion','listo','listo_retiro','enviado','entregado')", [p.id]),
     balance(db, p.id),
@@ -23,12 +23,14 @@ export async function dashboardData(c, p) {
     db.all(`SELECT o.code, o.created_at, o.status, o.subtotal_cents, o.discount_cents, (SELECT SUM(amount_cents) FROM ledger_entries l WHERE l.order_id=o.id AND l.partner_id=o.partner_id) earned
       FROM orders o WHERE o.partner_id=? ORDER BY o.id DESC LIMIT 100`, [p.id]),
   ]);
-  const link = partnerLink(c.base, p);
-  return { p, S, stats: { clicks, orders, sales }, bal, ledger, orders: list, link, store: storeLink(c.base, p), qr: qrSvg(link), rule: commissionRule(p, S) };
+  const store = storeLink(c.mainBase || c.base, p, S);
+  // Las aliadas venden solo en su tienda: su enlace y su QR son los de su tienda. Las embajadoras comparten su enlace a la tienda principal.
+  const link = p.kind === 'emprendedora' ? store : partnerLink(c.mainBase || c.base, p);
+  return { p, S, stats: { clicks, orders, sales }, bal, ledger, orders: list, link, store, qr: link ? qrSvg(link) : '', rule: commissionRule(p, S) };
 }
 
 const page = async (c, title, body, status = 200, headers = {}) => {
-  const r = await render(c, { page: 'socias', title: `${title} · Portal de afiliadas`, desc: '', noindex: true, body, status });
+  const r = await render(c, { page: 'socias', title: `${title} · ${c.onAliada ? 'Panel de aliadas' : 'Portal de afiliadas'}`, desc: '', noindex: true, body, status, panel: !!c.onAliada });
   r.headers.set('Cache-Control', 'no-store');
   for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
   return r;
@@ -40,15 +42,21 @@ export async function portal(c) {
   const method = req.method;
   if (method === 'POST' && !sameOrigin(req, url)) throw new HttpError(403, 'Origen no permitido.');
   const ip = clientIp(req);
+  // Aliadas en su subdominio y embajadoras en el dominio principal (si el subdominio está configurado)
+  const aH = aliadaHost(await db.settings());
+  const wrongHost = (kind) => (!aH ? '' : kind === 'emprendedora' && !c.onAliada ? `https://${aH}` : kind !== 'emprendedora' && c.onAliada ? c.mainBase : '');
+  const NOTE = { aliada: 'El portal de las aliadas tiene su propia dirección. Entra aquí con tu correo y tu contraseña.', embajadora: 'El portal de las embajadoras está en la tienda principal. Entra aquí con tu correo y tu contraseña.' };
 
   if (path === '/afiliadas/entrar' && method === 'POST') {
     const f = await readForm(req);
-    if (await rateLimited(db, `plogin:${ip}`, 10, 900)) return page(c, 'Entrar', PV.portalLogin({ e: 'Demasiados intentos. Espera 15 minutos.' }), 429);
+    if (await rateLimited(db, `plogin:${ip}`, 10, 900)) return page(c, 'Entrar', PV.portalLogin({ aliada: !!c.onAliada, e: 'Demasiados intentos. Espera 15 minutos.' }), 429);
     let email = '';
     try { email = V.emailKey(f.email); } catch {}
     const row = email ? await db.first("SELECT * FROM partners WHERE email_key=? AND status<>'baja'", [email]) : null;
     const r = await checkLogin(db, env, 'socia', row, f.password);
-    if (r.error) return page(c, 'Entrar', PV.portalLogin({ e: r.error }), 401);
+    if (r.error) return page(c, 'Entrar', PV.portalLogin({ aliada: !!c.onAliada, e: r.error }), 401);
+    const other = wrongHost(row.kind);
+    if (other) return redirect(`${other}/afiliadas?m=${row.kind === 'emprendedora' ? 'aliada' : 'embajadora'}`, 303);
     const token = await startSession(db, 'socia', row.id, req);
     return redirect('/afiliadas/panel', 303, { 'Set-Cookie': acctCookie('socia', token, c.secure, null) });
   }
@@ -56,7 +64,9 @@ export async function portal(c) {
     const t = String((method === 'POST' ? (await req.clone().formData()).get('t') : url.searchParams.get('t')) || '').replace(/[^\w-]/g, '').slice(0, 80);
     const row = t ? await db.first('SELECT * FROM partners WHERE access_token_hash=?', [await sha256(t)]) : null;
     if (!row || !row.access_expires || Date.parse(row.access_expires) < Date.now() || row.status === 'baja')
-      return page(c, 'Enlace vencido', PV.portalLogin({ e: 'Este enlace de acceso venció o ya se usó. Pide uno nuevo por WhatsApp.' }), 410);
+      return page(c, 'Enlace vencido', PV.portalLogin({ aliada: !!c.onAliada, e: 'Este enlace de acceso venció o ya se usó. Pide uno nuevo por WhatsApp.' }), 410);
+    const other = wrongHost(row.kind);
+    if (other && method === 'GET') return redirect(`${other}/afiliadas/acceso?t=${encodeURIComponent(t)}`, 302);
     if (method === 'POST') {
       const f = await readForm(req);
       try {
@@ -74,8 +84,9 @@ export async function portal(c) {
     return page(c, 'Crea tu contraseña', PV.portalSetPassword({ t, name: row.name.split(' ')[0] }));
   }
   const a = await loadAccount(db, 'socia', req);
-  if (!a) return path === '/afiliadas' || method === 'GET' ? page(c, 'Entrar', PV.portalLogin({})) : redirect('/afiliadas', 303);
+  if (!a) return path === '/afiliadas' || method === 'GET' ? page(c, 'Entrar', PV.portalLogin({ aliada: !!c.onAliada, msg: NOTE[url.searchParams.get('m')] || '' })) : redirect('/afiliadas', 303);
   const p = a.who;
+  { const other = wrongHost(p.kind); if (other && method === 'GET') return redirect(`${other}/afiliadas?m=${p.kind === 'emprendedora' ? 'aliada' : 'embajadora'}`, 302); }
   if (method === 'POST') {
     const f = await readForm(req);
     if (!safeEqual(String(f._csrf || ''), a.sess.csrf)) throw new HttpError(403, 'La sesión del formulario venció. Recarga la página.');
@@ -109,7 +120,7 @@ export async function portal(c) {
           [v.title, v.subtitle, v.bio, v.bg, v.fg, v.banner, nowIso(), p.id]);
       } catch (e) {
         if (!(e instanceof V.ValidationError)) throw e;
-        return page(c, 'Mi tienda', PV.portalStore({ p: { ...p, store_title: f.title, store_subtitle: f.subtitle, store_bio: f.bio }, opts: await AL.assetOptions(db), presets: PRESETS, csrf: a.sess.csrf, e: e.message, store: storeLink(c.base, p), brand: await db.setting('brand.name', 'THF') }), 400);
+        return page(c, 'Mi tienda', PV.portalStore({ p: { ...p, store_title: f.title, store_subtitle: f.subtitle, store_bio: f.bio }, opts: await AL.assetOptions(db), presets: PRESETS, csrf: a.sess.csrf, e: e.message, store: storeLink(c.mainBase || c.base, p, await db.settings()), brand: await db.setting('brand.name', 'THF') }), 400);
       }
       return redirect('/afiliadas/tienda?msg=' + encodeURIComponent('Tu tienda quedó guardada.'), 303);
     }
@@ -117,14 +128,16 @@ export async function portal(c) {
   }
   if (path === '/afiliadas' || path === '/afiliadas/panel') return page(c, 'Mi portal', PV.portalDashboard({ ...(await dashboardData(c, p)), csrf: a.sess.csrf }));
   if (path === '/afiliadas/qr.svg') {
-    return new Response(qrSvg(partnerLink(c.base, p)), { headers: { 'Content-Type': 'image/svg+xml', 'Content-Disposition': `attachment; filename="qr-${p.code}.svg"`, 'Cache-Control': 'no-store' } });
+    const qrLink = p.kind === 'emprendedora' ? storeLink(c.mainBase || c.base, p, await db.settings()) : partnerLink(c.mainBase || c.base, p);
+    if (!qrLink) throw new HttpError(404);
+    return new Response(qrSvg(qrLink), { headers: { 'Content-Type': 'image/svg+xml', 'Content-Disposition': `attachment; filename="qr-${p.code}.svg"`, 'Cache-Control': 'no-store' } });
   }
   if (path === '/afiliadas/precios' && p.kind === 'emprendedora') {
     const rows = await priceRows(db, p.id);
     return page(c, 'Mis piezas', PV.portalPrices({ p, rows, csrf: a.sess.csrf, msg: url.searchParams.get('msg') }));
   }
   if (path === '/afiliadas/tienda' && p.kind === 'emprendedora') {
-    return page(c, 'Mi tienda', PV.portalStore({ p, opts: await AL.assetOptions(db), presets: PRESETS, csrf: a.sess.csrf, msg: url.searchParams.get('msg'), store: storeLink(c.base, p), brand: await db.setting('brand.name', 'THF') }));
+    return page(c, 'Mi tienda', PV.portalStore({ p, opts: await AL.assetOptions(db), presets: PRESETS, csrf: a.sess.csrf, msg: url.searchParams.get('msg'), store: storeLink(c.mainBase || c.base, p, await db.settings()), brand: await db.setting('brand.name', 'THF') }));
   }
   throw new HttpError(404);
 }

@@ -16,7 +16,8 @@ export function readColors(json) {
   const items = o.items.slice(0, MAX_ITEMS).map((x) => ({ name: String(x?.name || '').trim().slice(0, 30), hex: HEX.test(x?.hex || '') ? x.hex.toUpperCase() : '', on: x?.on !== false }))
     .filter((x) => x.name && x.hex && !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase()));
   if (!items.length) return null;
-  return { label: String(o.label || 'Color').trim().slice(0, 30) || 'Color', shape: o.shape === 'square' ? 'square' : 'circle', items };
+  // names: mostrar el nombre de cada opción en la tienda (piedras: sí; perlas de colores: puede ir solo el color). Por defecto, sí.
+  return { label: String(o.label || 'Color').trim().slice(0, 30) || 'Color', shape: o.shape === 'square' ? 'square' : 'circle', names: o.names !== false, items };
 }
 
 // Para la tienda: solo las opciones disponibles (las agotadas no salen ni en el HTML ni en el JSON)
@@ -48,7 +49,7 @@ export function validateColors(raw0) {
     seen.add(name.toLowerCase());
   }
   const label = V.line(o.label || 'Color', 30) || 'Color';
-  return JSON.stringify({ label, shape: o.shape === 'square' ? 'square' : 'circle', items: rows.map((x) => ({ name: V.line(x.name, 30), hex: String(x.hex).toUpperCase(), on: x.on !== false && x.on !== 0 && x.on !== '0' })) });
+  return JSON.stringify({ label, shape: o.shape === 'square' ? 'square' : 'circle', names: o.names !== false && o.names !== 0 && o.names !== '0', items: rows.map((x) => ({ name: V.line(x.name, 30), hex: String(x.hex).toUpperCase(), on: x.on !== false && x.on !== 0 && x.on !== '0' })) });
 }
 
 // Elección de la clienta → opción disponible (o la primera disponible). null si la pieza no tiene variantes.
@@ -65,5 +66,5 @@ export function swatchRow(colors, cls = 'sw-row') {
   const on = colors.items.filter((x) => x.on);
   if (on.length < 2) return '';
   const shown = on.slice(0, 6);
-  return html`<ul class="${cls} ${colors.shape}" aria-label="${colors.label}: ${on.map((x) => x.name).join(', ')}">${shown.map((x) => html`<li title="${x.name}"><span style="--sw:${x.hex}"></span></li>`)}${on.length > shown.length ? html`<li class="more">+${on.length - shown.length}</li>` : ''}</ul>`;
+  return html`<ul class="${cls} ${colors.shape}" aria-label="${colors.label}: ${on.map((x) => x.name).join(', ')}">${shown.map((x) => html`<li${colors.names ? html` data-tip="${x.name}"` : ''}><span style="--sw:${x.hex}"></span></li>`)}${on.length > shown.length ? html`<li class="more">+${on.length - shown.length}</li>` : ''}</ul>`;
 }

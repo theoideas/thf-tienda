@@ -6,7 +6,7 @@ import { swatchRow } from '../lib/variants.js';
 export function colorPicker(p, name = 'ppColor') {
   const on = p.colors ? p.colors.items.filter((x) => x.on) : [];
   if (!on.length) return '';
-  return html`<fieldset class="vpick ${p.colors.shape}" data-vpick><legend>${p.colors.label}: <b data-vpick-name>${on[0].name}</b></legend><div>${on.map((x, i) => html`<label title="${x.name}"><input type="radio" name="${name}" value="${x.name}"${i ? '' : raw(' checked')}><span style="--sw:${x.hex}"></span><em>${x.name}</em></label>`)}</div></fieldset>`;
+  return html`<fieldset class="vpick ${p.colors.shape}" data-vpick><legend>${p.colors.label}${p.colors.names ? ': ' : ''}<b${p.colors.names ? '' : raw(' class="sr"')} data-vpick-name>${on[0].name}</b></legend><div>${on.map((x, i) => html`<label${p.colors.names ? html` data-tip="${x.name}"` : ''}><input type="radio" name="${name}" value="${x.name}"${i ? '' : raw(' checked')}><span style="--sw:${x.hex}"></span><em>${x.name}</em></label>`)}</div></fieldset>`;
 }
 
 export function price(p, S) {
@@ -14,12 +14,14 @@ export function price(p, S) {
   return html`${p.offer != null ? html`<s>${money(p.price)}</s> ` : ''}${money(p.unit)}${p.mayor != null ? html`<small>Al mayor ${money(p.mayor)} · ${S['orders.wholesale_min_pieces']}+ pzs</small>` : ''}`;
 }
 
-export function tag(p) {
-  if (p.bundle) return html`<span class="card-tag offer">Caja · −${p.offPct} %</span>`;
-  if (p.campaign) return html`<span class="card-tag offer">${p.campaign} · −${p.offPct} %</span>`;
-  if (p.offer != null) return html`<span class="card-tag offer">Oferta</span>`;
-  if (p.audience) return html`<span class="card-tag">${p.audience.replace('Niñas de ', '')}</span>`;
-  return html`<span class="card-tag">Bajo pedido</span>`;
+// Etiqueta de la tarjeta: la que la marca escribe en cada pieza (Bajo pedido, Pre orden, Oferta, Exclusivo…), con su color.
+// Si la pieza no tiene etiqueta, no se muestra nada (solo la de una temporada activa con descuento, que se configura en Temporadas).
+export const tagStyle = (t) => (t && (t.bg || t.fg) ? `${t.bg ? `background:${t.bg};` : ''}${t.fg ? `color:${t.fg};` : ''}` : '');
+export function tag(p, cls = 'card-tag') {
+  const t = p.tag;
+  if (t) return html`<span class="${cls}"${tagStyle(t) ? html` style="${tagStyle(t)}"` : ''}>${t.text}</span>`;
+  if (p.campaign) return html`<span class="${cls} offer">${p.campaign} · −${p.offPct} %</span>`;
+  return '';
 }
 
 // Cuadro pequeño opcional (se activa por pieza en el panel). Si tiene título, muestra una nota breve al pasar el cursor o al tocarlo.
@@ -49,7 +51,7 @@ function quickBar(p) {
   const btn = (color) => html`<button class="quick" data-quick="${p.slug}"${color ? html` data-color="${color}"` : ''} aria-label="Añadir ${p.name} al pedido"><span>Añadir</span><b aria-hidden="true">+</b></button>`;
   if (on.length < 2) return btn('');
   const shown = on.slice(0, 6);
-  return html`<div class="qbar"><div class="qb-top"><div class="qb-sw ${p.colors.shape}" role="radiogroup" aria-label="${p.colors.label}">${shown.map((x, i) => html`<button type="button" class="qb-dot" role="radio" aria-checked="${i ? 'false' : 'true'}" data-pick-color="${x.name}" title="${x.name}" aria-label="${x.name}"><span style="--sw:${x.hex}"></span></button>`)}${on.length > shown.length ? html`<button type="button" class="qb-more" data-open="${p.slug}" aria-label="Ver las ${on.length} opciones">+${on.length - shown.length}</button>` : ''}</div><small class="qb-name" data-qb-name>${on[0].name}</small></div>${btn(on[0].name)}</div>`;
+  return html`<div class="qbar"><div class="qb-top"><div class="qb-sw ${p.colors.shape}" role="radiogroup" aria-label="${p.colors.label}">${shown.map((x, i) => html`<button type="button" class="qb-dot" role="radio" aria-checked="${i ? 'false' : 'true'}" data-pick-color="${x.name}"${p.colors.names ? html` data-tip="${x.name}"` : ''} aria-label="${x.name}"><span style="--sw:${x.hex}"></span></button>`)}${on.length > shown.length ? html`<button type="button" class="qb-more" data-open="${p.slug}" aria-label="Ver las ${on.length} opciones">+${on.length - shown.length}</button>` : ''}</div><small class="qb-name${p.colors.names ? '' : ' sr'}" data-qb-name>${on[0].name}</small></div>${btn(on[0].name)}</div>`;
 }
 
 // Tarjeta de catálogo

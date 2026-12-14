@@ -72,8 +72,8 @@ function storeFooter(st, S, d) {
   return html`<footer class="footer st-footer"><div class="wrap">
   <div class="st-foot"><div><p class="st-foot-name">${st.title}</p><p>${st.bio || `Joyería hecha a mano por ${S['brand.name']} en la Isla de Margarita, Venezuela, con cadenas con baño de oro 18k.`}</p></div>
   <div><h2 class="fh">Compra segura</h2><p>${S['brand.name']} elabora tu pedido, lo cobra y lo envía. Paga solo con los datos oficiales de ${S['brand.name']} que ves en la pantalla de tu pedido o por su WhatsApp oficial (${S['contact.whatsapp_display']}). ${st.owner} no recibe pagos.</p></div>
-  <div><h2 class="fh">Ayuda</h2><ul><li><a href="/envios-venezuela">Envíos a toda Venezuela</a></li><li><a href="/preguntas-frecuentes">Preguntas frecuentes</a></li><li><a href="/cuenta" rel="nofollow">Mi cuenta y mis pedidos</a></li></ul></div></div>
-  <div class="footer-bottom"><span>Tienda aliada de ${S['brand.name']} ${d} · Isla de Margarita, Venezuela</span><span><a href="/">Conoce ${S['brand.name']}</a>${credit(S)}</span></div>
+  <div><h2 class="fh">Ayuda</h2><ul><li>Envíos a toda Venezuela y delivery en la isla</li><li>Cada pieza se elabora a mano, bajo pedido</li><li><a href="/ir/whatsapp" rel="nofollow">Escribir por WhatsApp</a></li></ul></div></div>
+  <div class="footer-bottom"><span>Tienda aliada de ${S['brand.name']} ${d} · Isla de Margarita, Venezuela</span><span>${credit(S, '')}</span></div>
 </div></footer>`;
 }
 
@@ -93,20 +93,35 @@ function storeHeader(st, S) {
 <nav class="mnav" id="mnav" aria-label="Menú de la tienda" data-store-nav>
   <button class="close" id="menuClose">Cerrar ✕</button>
   <a href="${st.home}#piezas" data-cat="">Todo</a>${st.cats.map((c) => html`<a href="${st.home}#${c.slug}" data-cat="${c.slug}">${c.name}</a>`)}
-  <a href="/envios-venezuela">Envíos</a><a href="/preguntas-frecuentes">Preguntas frecuentes</a>
+  <a href="/ir/whatsapp" rel="nofollow">Escribir por WhatsApp</a>
 </nav>
 `;
 }
 
+// Panel de las aliadas en su subdominio: sin el menú, el carrito ni los enlaces de la tienda principal
+function panelHeader(S, d) {
+  return html`<header class="nav pt-hdr" id="nav" data-static>
+  <div class="wrap">
+    <a class="nav-logo" href="/afiliadas" aria-label="Panel de aliadas, inicio">
+      <svg viewBox="0 0 250 40" aria-hidden="true"><rect x="0" y="4" width="96" height="32" fill="currentColor"/><text x="48" y="21.5" text-anchor="middle" dominant-baseline="middle" font-family="Cormorant Garamond, Garamond, serif" font-size="22" letter-spacing="9" class="ink">THF</text><text x="108" y="25" font-family="Pinyon Script, cursive" font-size="27" fill="currentColor">${d}</text></svg>
+    </a>
+    <span class="pt-hdr-t">Panel de aliadas</span>
+  </div>
+</header>`;
+}
+function panelFooter(S, d) {
+  return html`<footer class="footer pt-ftr"><div class="wrap"><div class="footer-bottom"><span>Panel de aliadas de ${S['brand.name']} ${d} · Isla de Margarita, Venezuela</span><span><a href="/ir/whatsapp" rel="nofollow">Ayuda por WhatsApp</a>${credit(S)}</span></div></div></footer>`;
+}
+
 // Crédito de la agencia (Ajustes → Marca). Solo enlaces https; abre en otra pestaña sin pasar datos de la tienda.
-const credit = (S) => {
+const credit = (S, sep = ' · ') => {
   const t = String(S['footer.credit_text'] || '').trim();
   if (!t) return '';
   const u = String(S['footer.credit_url'] || '').trim();
-  return /^https:\/\/[^\s<>"]+$/.test(u) ? html` · <a class="credit" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>` : html` · <span class="credit">${t}</span>`;
+  return /^https:\/\/[^\s<>"]+$/.test(u) ? html`${sep}<a class="credit" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>` : html`${sep}<span class="credit">${t}</span>`;
 };
 
-export function layout({ page, seo, S, cols, body, data, nonce, assetV = '1', campaign = null, store = null }) {
+export function layout({ page, seo, S, cols, body, data, nonce, assetV = '1', campaign = null, store = null, panel = false }) {
   const d = S['brand.descriptor'] || 'Accesorios';
   const isDemoWa = String(S['contact.whatsapp_display'] || '').endsWith('000 0000');
   const ig = String(S['contact.instagram'] || '').replace('@', '');
@@ -147,11 +162,11 @@ ${raw(seo.jsonld || '')}
 <body data-page="${page}"${store ? raw(' class="is-store"') : ''}>
 ${page === 'home' ? fill(FRAG.splash, { descriptor: d }) : ''}
 <a class="skip" href="#contenido">Saltar al contenido</a>
-${store ? storeHeader(store, S) : mainHeader({ S, d, page, cols, campaign })}
+${store ? storeHeader(store, S) : panel ? panelHeader(S, d) : mainHeader({ S, d, page, cols, campaign })}
 <main id="contenido">
 ${body}
 </main>
-${store ? storeFooter(store, S, d) : mainFooter({ S, d, cols, isDemoWa, ig })}
+${store ? storeFooter(store, S, d) : panel ? panelFooter(S, d) : mainFooter({ S, d, cols, isDemoWa, ig })}
 ${fill(FRAG.tail, { wa: S['contact.whatsapp_display'], waDemo: isDemoWa ? raw(' <span class="demo">demo</span>') : '', brand: `${S['brand.name']} ${d}`,
   chatStatus: S['chat.status'] || 'WhatsApp oficial', greeting: S['chat.greeting'] || '¿En qué te ayudamos?',
   quick: String(S['chat.quick_replies'] || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6).map((q) => html`<button type="button" class="wa-chip" data-wa-q="${q}">${q}</button>`) })}

@@ -83,4 +83,9 @@ export async function balance(db, partnerId) {
 }
 
 export const partnerLink = (base, p) => `${base}/a/${p.code}`;
-export const storeLink = (base, p) => (p.slug ? `${base}/e/${p.slug}` : '');
+// Subdominio de las aliadas (Ajustes → Aliadas). Vacío = todo en el dominio principal, como antes.
+export const aliadaHost = (S) => String(S?.['aliadas.host'] || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
+export const aliadaBase = (S) => (aliadaHost(S) ? `https://${aliadaHost(S)}` : '');
+export const storeLink = (base, p, S = null) => (!p.slug ? '' : aliadaBase(S) ? `${aliadaBase(S)}/${p.slug}` : `${base}/e/${p.slug}`);
+// Enlace para crear la contraseña: las aliadas entran por su subdominio
+export const accessBase = (base, p, S) => (p.kind === 'emprendedora' && aliadaBase(S) ? aliadaBase(S) : base);

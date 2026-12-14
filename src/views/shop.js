@@ -4,7 +4,7 @@ import { money } from '../lib/pricing.js';
 import { bs, rateText } from '../lib/rates.js';
 import { BANKS, STATES, docText, phoneText } from '../lib/validate.js';
 import { STEPS, stepOf } from '../lib/orders.js';
-import { pcard as productCard } from './parts.js';
+import { pcard as productCard, tag } from './parts.js';
 import { swatchRow } from '../lib/variants.js';
 
 const fmtDate = (iso) => {
@@ -221,8 +221,8 @@ export function campaignView({ camp, prods, S, preview }) {
 
 // ---------------------------------------------------------------- tienda de aliada
 export function storeView({ p, prods, S, store, banner }) {
-  const card = (x) => html`<article class="st-card" data-cat="${x.cat}">
-  <div class="st-fig"><button type="button" class="st-media" data-open="${x.slug}" aria-label="Ver ${x.name}"><img src="${x.img.main}" alt="${x.name}" loading="lazy"><span class="st-tag">Bajo pedido</span></button>${swatchRow(x.colors)}</div>
+  const card = (x) => html`<article class="st-card" data-cat="${(x.cats && x.cats.length ? x.cats : [x.cat]).join(' ')}">
+  <div class="st-fig"><button type="button" class="st-media" data-open="${x.slug}" aria-label="Ver ${x.name}"><img src="${x.img.main}" alt="${x.name}" loading="lazy">${tag(x, 'st-tag')}</button>${swatchRow(x.colors)}</div>
   <div class="st-info"><h3>${x.name}</h3><p class="st-meta">${x.type}${x.stone ? ` · ${x.stone}` : ''}</p>
   <div class="st-row"><b class="st-price">${money(x.unit)}</b><button type="button" class="st-add" data-quick="${x.slug}" aria-label="Añadir ${x.name} al pedido"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Añadir</span></button></div></div>
 </article>`;

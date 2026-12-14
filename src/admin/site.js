@@ -93,7 +93,7 @@ const GROUPS = [
     { k: 'downloads.paid_days', label: 'Ebooks pagados: días que dura el enlace', type: 'int', min: 1, maxv: 365, req: true, help: 'Se crea al marcar el pedido como pagado.' },
     { k: 'downloads.paid_max', label: 'Ebooks pagados: descargas por enlace', type: 'int', min: 1, maxv: 100, req: true },
   ]],
-  ['tienda', 'Editor de la tienda', [
+  ['tienda', 'Colores y barra de aviso de la tienda', [
     { k: 'store.announcement', label: 'Barra de aviso superior (vacío = la frase de la marca)', max: 140, wide: true, ph: 'Hecho a mano bajo pedido · Cadenas con baño de oro 18k · Envíos a toda Venezuela' },
     { k: 'store.announcement_link', label: 'Enlace de la barra (opcional)', type: 'link', wide: true, help: 'Una página de la tienda (/catalogo) o un enlace https://' },
     { k: 'theme.burdeos', label: 'Color burdeos', type: 'color', def: '#3D1011' }, { k: 'theme.marino', label: 'Color marino', type: 'color', def: '#192543' },
@@ -123,6 +123,10 @@ const GROUPS = [
     { k: 'programs.attribution_days', label: 'Días que dura el enlace de una afiliada', type: 'int', min: 1, maxv: 365, req: true },
     { k: 'programs.hold_days', label: 'Días de espera antes de pagar una comisión', type: 'int', min: 0, maxv: 120, req: true, help: 'Por cambios o devoluciones.' },
     { k: 'programs.payout_min_usd', label: 'Mínimo para pagar comisiones (USD)', type: 'int', min: 0, maxv: 100000, req: true },
+  ]],
+  ['aliadas', 'Aliadas: portal y tiendas en su propio subdominio', [
+    { k: 'aliadas.host', label: 'Subdominio de las aliadas', type: 'host', max: 120, wide: true, ph: 'aliada.thfaccesorios.com',
+      help: 'Primero agrega este subdominio en Vercel (Settings → Domains) y en el DNS. Cuando lo guardes aquí, el portal y las tiendas de las aliadas se abren solo en ese subdominio, separados de los precios y productos de la tienda principal. Vacío = todo sigue en el dominio principal.' },
   ]],
   ['costos', 'Costos (interno)', [
     { k: 'costs.markup_bps', label: 'Factor de precio al detal', type: 'factor', min: 1, maxv: 20, req: true, help: 'Ej.: 4 = el precio sugerido es 4 veces el costo.' },
@@ -175,6 +179,7 @@ export async function settings(c) {
         if (fl.ro) continue;
         let v = parseField(fl, f[fl.k]);
         if (fl.type === 'int' && v == null) v = S[fl.k];
+        if (fl.k === 'aliadas.host' && v && [c.url.hostname, new URL(c.base).hostname].includes(v)) throw new FormError('El subdominio de las aliadas debe ser distinto del dominio de la tienda principal (por ejemplo aliada.thfaccesorios.com).');
         if (JSON.stringify(v ?? '') !== JSON.stringify(S[fl.k] ?? '')) changes.push([fl.k, v]);
       }
       if (f['sim_examples'] != null) {

@@ -9,6 +9,48 @@ const CSRF = ($('meta[name=csrf]') || {}).content || ($('input[name=_csrf]') || 
 const sb = $('#sideBtn'); if (sb) sb.onclick = (e) => { e.stopPropagation(); $('#side').classList.toggle('open'); };
 document.addEventListener('click', (e) => { const s = $('#side'); if (s && s.classList.contains('open') && !e.target.closest('#side')) s.classList.remove('open'); });
 $$('form[data-confirm]').forEach((f) => f.addEventListener('submit', (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+/* Botones que piden confirmación (eliminar desde un listado) */
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-confirm-btn]'); if (b && !confirm(b.dataset.confirmBtn)) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* ---------- listados con casillas: marcar todas, contador y acciones en grupo ---------- */
+$$('form[data-bulk]').forEach((f) => {
+  const boxes = () => $$('input[name=ids]', f);
+  const all = $('[data-check-all]', f), cnt = $('[data-bulk-count]', f), act = $('select[name=bulk_act]', f);
+  const upd = () => { const n = boxes().filter((b) => b.checked).length; if (cnt) cnt.textContent = n === 1 ? '1 marcada' : `${n} marcadas`; f.classList.toggle('has-sel', n > 0); if (all) all.checked = n > 0 && n === boxes().length; };
+  if (all) all.addEventListener('change', () => { boxes().forEach((b) => (b.checked = all.checked)); upd(); });
+  f.addEventListener('change', (e) => { if (e.target.name === 'ids') upd(); });
+  if (act) act.addEventListener('change', () => { $$('[data-bulk-for]', f).forEach((x) => { x.hidden = !x.dataset.bulkFor.split(' ').includes(act.value); }); });
+  f.addEventListener('submit', (e) => {
+    const btn = e.submitter; if (!btn || btn.name !== 'bulk') return;
+    const n = boxes().filter((b) => b.checked).length;
+    if (!n) { e.preventDefault(); alert('Marca al menos una pieza.'); return; }
+    if (!act.value) { e.preventDefault(); alert('Elige qué hacer con las piezas marcadas.'); return; }
+    if (act.value === 'delete' && !confirm(`¿Eliminar ${n} pieza(s)? Las que ya tienen pedidos se archivan en su lugar.`)) e.preventDefault();
+  });
+  upd();
+});
+
+/* ---------- buscador rápido dentro de una lista (agregar piezas a una colección, lugar o categoría) ---------- */
+$$('input[data-filter-list]').forEach((inp) => {
+  const list = document.getElementById(inp.dataset.filterList); if (!list) return;
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  inp.addEventListener('input', () => { const q = norm(inp.value.trim()); $$('[data-txt]', list).forEach((it) => { it.hidden = !!q && !norm(it.dataset.txt).includes(q); }); });
+});
+
+/* ---------- vista previa de la etiqueta de la tarjeta ---------- */
+(() => {
+  const pv = $('[data-tagprev]'); if (!pv) return;
+  const t = $('#f_tag_text'), bg = $('#f_tag_bg'), fg = $('#f_tag_fg'), sp = $('span', pv);
+  const hex = (x) => (/^#[0-9a-fA-F]{6}$/.test(x || '') ? x : '');
+  const auto = (b) => { const n = parseInt(b.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.55 ? '#FFFFFF' : '#1D1815'; };
+  const upd = () => { const v = t.value.trim(); pv.hidden = !v; sp.textContent = v; const b = hex(bg.value); sp.style.background = b || '#FFFFFF'; sp.style.color = hex(fg.value) || (b ? auto(b) : '#1D1815'); };
+  [t, bg, fg].forEach((x) => x && x.addEventListener('input', upd));
+  document.addEventListener('input', (e) => { if (e.target.matches('[data-color-for]')) setTimeout(upd, 0); });
+  // la vista previa va junto a los campos de la etiqueta
+  const box = t && t.closest('fieldset'); if (box) box.appendChild(pv);
+  upd();
+})();
+
 let dirty = false;
 $$('form[data-dirty]').forEach((f) => { f.addEventListener('input', () => (dirty = true)); f.addEventListener('submit', () => (dirty = false)); });
 addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -144,8 +186,8 @@ function openPicker(onPick, kind = 'image') {
 }
 $$('[data-mpick]').forEach((box) => {
   const input = $('input[type=hidden]', box), prev = $('.mprev', box), un = $('[data-unpick]', box);
-  $('[data-pick]', box).onclick = () => openPicker((m) => { input.value = m.id; prev.innerHTML = `<img src="${esc(m.url)}" alt="">`; un.hidden = false; dirty = true; });
-  un.onclick = () => { input.value = ''; prev.innerHTML = '<em>Sin foto</em>'; un.hidden = true; dirty = true; };
+  $('[data-pick]', box).onclick = () => openPicker((m) => { input.value = m.id; prev.innerHTML = m.kind === 'video' ? `<video src="${esc(m.url)}" muted preload="metadata"></video>` : `<img src="${esc(m.url)}" alt="">`; un.hidden = false; dirty = true; }, box.dataset.kind || 'image');
+  un.onclick = () => { input.value = ''; const o = box.dataset.orig; prev.innerHTML = o ? (box.dataset.kind === 'video' ? `<video src="${esc(o)}" muted preload="metadata"></video>` : `<img src="${esc(o)}" alt="">`) : '<em>Sin foto</em>'; un.hidden = true; dirty = true; };
 });
 $$('[data-pick-add]').forEach((b) => b.addEventListener('click', () => { const f = b.form; openPicker((m) => { f.elements.media_id.value = m.id; dirty = false; f.submit(); }); }));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picker && !picker.hidden) { picker.hidden = true; picker.innerHTML = ''; document.body.style.overflow = ''; } });
@@ -226,12 +268,12 @@ document.querySelectorAll('[data-cv]').forEach((box) => {
   const $ = (s, el = box) => el.querySelector(s), $$ = (s, el = box) => [...el.querySelectorAll(s)];
   const json = $('[data-cv-json]'), rows = $('[data-cv-rows]'), tpl = $('[data-cv-tpl]'), prev = $('[data-cv-prev]');
   json.hidden = true;
-  const sync = () => {
+  const sync = (notify = true) => {
     const items = $$('[data-cv-row]', rows).map((r) => ({ name: $('[data-cv-name]', r).value.trim(), hex: $('[data-cv-hex]', r).value.toUpperCase(), on: $('[data-cv-on]', r).checked })).filter((x) => x.name);
-    json.value = items.length ? JSON.stringify({ label: $('[data-cv-label]').value.trim() || 'Color', shape: $('[data-cv-shape]').value, items }) : '';
+    json.value = items.length ? JSON.stringify({ label: $('[data-cv-label]').value.trim() || 'Color', shape: $('[data-cv-shape]').value, names: $('[data-cv-names]') ? $('[data-cv-names]').checked : true, items }) : '';
     prev.className = 'cv-prev ' + $('[data-cv-shape]').value;
     prev.replaceChildren(...items.filter((x) => x.on).map((x) => { const s = document.createElement('span'); s.style.background = x.hex; s.title = x.name; return s; }));
-    json.dispatchEvent(new Event('input', { bubbles: true }));
+    if (notify) json.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const add = (name = '', hex = '#D9C7B8') => { const r = tpl.content.firstElementChild.cloneNode(true); $('[data-cv-name]', r).value = name; $('[data-cv-hex]', r).value = hex.toLowerCase(); rows.appendChild(r); sync(); if (!name) $('[data-cv-name]', r).focus(); };
   box.addEventListener('input', (e) => { if (e.target !== json) sync(); });
@@ -241,5 +283,5 @@ document.querySelectorAll('[data-cv]').forEach((box) => {
     const q = e.target.closest('[data-cv-quick]'); if (q) { e.preventDefault(); if (!$$('[data-cv-name]', rows).some((i) => i.value.trim().toLowerCase() === q.dataset.cvQuick.toLowerCase())) add(q.dataset.cvQuick, q.dataset.hex); }
     const d = e.target.closest('[data-cv-del]'); if (d) { e.preventDefault(); d.closest('[data-cv-row]').remove(); sync(); }
   });
-  sync();
+  sync(false); // al abrir no cuenta como cambio (no debe avisar "¿salir sin guardar?")
 });

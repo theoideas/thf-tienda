@@ -9,12 +9,13 @@ import { HttpError, htmlRes, redirect, text } from './http.js';
 import { layout } from './views/layout.js';
 import * as V from './views/pages.js';
 import * as L from './views/local.js';
+import { loadContent } from './lib/content.js';
 
 const lite = (lk) => ({ id: lk.id, slug: lk.slug, name: lk.name, price: lk.price, full: lk.full, discount: lk.discount, discountPct: lk.discountPct,
   photo: lk.photo, items: lk.items.map((i) => ({ slug: i.product.slug, qty: i.qty, x: i.x, y: i.y })) });
 const placeLite = (p) => ({ slug: p.slug, name: p.name, title: p.title, dir: p.dir, dirName: p.dirName, lon: p.lon, lat: p.lat, coords: p.coords, mapPos: p.mapPos });
 
-export async function render(c, { page, slug = null, title, desc, crumbs, jsonld = [], og, body, products = [], looks = [], extra = {}, noindex = false, status = 200, store = null }) {
+export async function render(c, { page, slug = null, title, desc, crumbs, jsonld = [], og, body, products = [], looks = [], extra = {}, noindex = false, status = 200, store = null, panel = false }) {
   const { db, base } = c;
   const S = await db.settings();
   const cat = await catalog(db);
@@ -38,7 +39,7 @@ export async function render(c, { page, slug = null, title, desc, crumbs, jsonld
     page, S, cols: cat.visibleCollections, body, data,
     seo: { title: meta.title, desc: meta.desc, canonical: base + c.url.pathname, og: seo.absUrl(base, og || mediaUrl(S['seo.default_og'])), noindex,
       jsonld: seo.jsonldTags(blocks) },
-    assetV: c.env.ASSET_VERSION || '3', campaign: store ? null : campaign, store,
+    assetV: `${c.env.ASSET_VERSION || '3'}.6`, campaign: store || panel ? null : campaign, store, panel,
   });
   const hdr = noindex ? { 'X-Robots-Tag': 'noindex' } : {};
   if (data.tags) hdr['Content-Security-Policy'] = buildCsp({ extra: INT.cspExtra(data.tags) });
@@ -55,7 +56,7 @@ export async function home(c) {
   const chipProducts = cat.places.flatMap((pl) => pl.products);
   return render(c, {
     page: 'home', slug: 'home', title: 'THF · Joyería artesanal de la Isla de Margarita', desc: S['brand.about'],
-    body: V.homeView({ S, cat, featured, box }),
+    body: V.homeView({ S, cat, featured, box, C: await loadContent(c.db) }),
     products: [...featured, ...chipProducts, box, ...(cat.looks[0]?.items.map((i) => i.product) || [])], looks: cat.looks.slice(0, 1),
     extra: { places: cat.places.map(placeLite) },
   });
@@ -68,7 +69,7 @@ export async function catalogPage(c) {
     page: 'catalogo', slug: 'catalogo', title: 'Catálogo THF', desc: '',
     crumbs: [['Inicio', '/'], ['Catálogo', '/catalogo']], jsonld: [seo.itemListLd(c.base, 'Catálogo THF', cat.listed)],
     body: V.catalogView({ S, cat }), products: cat.listed,
-    extra: { collections: cat.visibleCollections.map((x) => ({ slug: x.slug, name: x.name })), places: cat.places.map(placeLite) },
+    extra: { collections: cat.visibleCollections.map((x) => ({ slug: x.slug, name: x.name })), categories: cat.categories.map((x) => ({ slug: x.slug, name: x.name })), places: cat.places.map(placeLite) },
   });
 }
 
@@ -77,11 +78,18 @@ export async function collectionPage(c, slug) {
   const S = await c.db.settings();
   const col = cat.visibleCollections.find((x) => x.slug === slug);
   if (!col) throw new HttpError(404);
-  const prods = cat.listed.filter((p) => p.collectionId === col.id);
+  const prods = cat.listed.filter((p) => p.collectionIds.includes(col.id));
   const groups = [];
-  if (col.groupByPlace) for (const pl of cat.places) {
-    const items = prods.filter((p) => p.placeId === pl.id);
-    if (items.length) groups.push([pl, items]);
+  if (col.groupByPlace) {
+    // Una pieza aparece en cada lugar que la marca le asignó; las que no tienen lugar van al final
+    const seen = new Set();
+    for (const pl of cat.places) {
+      const items = prods.filter((p) => p.placeIds.includes(pl.id));
+      items.forEach((p) => seen.add(p.id));
+      if (items.length) groups.push([pl, items]);
+    }
+    const rest = prods.filter((p) => !seen.has(p.id));
+    if (rest.length && groups.length) groups.push([{ other: true, slug: 'mas-piezas', name: 'Más piezas de la colección', dir: '', dirName: '', region: '', subtitle: '', story: '', photo: '' }, rest]);
   }
   const looks = cat.looks.filter((l) => l.collectionId === col.id);
   const others = cat.visibleCollections.filter((x) => x.id !== col.id);
@@ -101,8 +109,10 @@ export async function productPage(c, slug) {
   const p = cat.pBySlug.get(slug);
   if (!p) throw new HttpError(404);
   const looks = cat.looks.filter((l) => l.items.some((i) => i.product.id === p.id));
-  const same = p.placeId ? cat.listed.filter((x) => x.placeId === p.placeId && x.id !== p.id) : [];
-  const more = cat.listed.filter((x) => x.collectionId === p.collectionId && x.id !== p.id && (!p.placeId || x.placeId !== p.placeId)).slice(0, 4);
+  const shares = (a, b) => a.some((id) => b.includes(id));
+  const same = p.placeIds.length ? cat.listed.filter((x) => x.id !== p.id && shares(x.placeIds, p.placeIds)) : [];
+  const sameIds = new Set(same.map((x) => x.id));
+  const more = cat.listed.filter((x) => x.id !== p.id && !sameIds.has(x.id) && shares(x.collectionIds, p.collectionIds)).slice(0, 4);
   const crumbs = [['Inicio', '/'], ['Catálogo', '/catalogo']];
   if (p.collection) crumbs.push([p.collectionName, `/coleccion/${p.collection}`]);
   crumbs.push([p.name, p.url]);
@@ -142,7 +152,7 @@ export async function boxPage(c) {
   return render(c, {
     page: 'caja', slug: 'caja-de-joyeria', title: 'Caja de joyería THF', desc: '',
     crumbs: [['Inicio', '/'], ['Caja de joyería', '/caja-de-joyeria']], jsonld: [seo.productLd(c.base, box, await zones(c.db), S), seo.faqLd(BOX_FAQ)],
-    og: box.img.main, body: V.boxView({ S, box }), products: [box],
+    og: box.img.main, body: V.boxView({ S, box, C: await loadContent(c.db) }), products: [box],
   });
 }
 
@@ -155,7 +165,7 @@ export async function customPage(c) {
       provider: { '@id': c.base + '/#tienda' }, areaServed: 'VE', description: 'Diseñamos joyería a medida para marcas y personas. Primero apruebas el diseño; las muestras físicas se pagan porque usan material.' },
     seo.faqLd([['¿Las muestras físicas tienen costo?', 'Sí. Toda muestra física de una propuesta se paga, porque se elabora con material real.'],
       ['¿Pueden diseñar por mí?', 'Sí. Puedes traer tu diseño o pedirnos una propuesta; la elaboración empieza cuando apruebas el diseño.']])],
-    body: V.customView({ S }),
+    body: V.customView({ S, C: await loadContent(c.db) }),
   });
 }
 
@@ -167,7 +177,7 @@ export async function programsPage(c) {
     jsonld: [seo.faqLd([['¿Esto es un esquema piramidal?', 'No. Solo ganas por piezas vendidas a clientes reales, nunca por reclutar personas.'],
       ['¿Tengo que comprar mercancía?', 'No. Las piezas se elaboran bajo pedido y THF las despacha.'],
       ['¿Quién cobra a la clienta?', 'Solo THF, por su WhatsApp oficial. Las embajadoras y emprendedoras nunca reciben pagos de clientes.']])],
-    body: V.programsView({ S }),
+    body: V.programsView({ S, C: await loadContent(c.db) }),
     // Simulador: números de MUESTRA definidos en Ajustes, nunca el costo real de una pieza
     extra: { sim: (S['programs.b.sim_examples'] || []).map((x) => ({ name: x.name, img: x.img, base: x.cost, sug: x.sug, min: x.min, max: x.max })) },
   });

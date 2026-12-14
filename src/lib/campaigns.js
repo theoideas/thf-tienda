@@ -16,7 +16,7 @@ export function parseCampaign(c) {
 export function campaignApplies(c, p) {
   if (!c.discount_bps || c.scope === 'ninguno' || p.is_bundle) return false;
   if (c.scope === 'todo') return true;
-  if (c.scope === 'coleccion') return c.collection_id != null && p.collection_id === c.collection_id;
+  if (c.scope === 'coleccion') return c.collection_id != null && (p.collection_id === c.collection_id || (p._cols || []).includes(c.collection_id));
   if (c.scope === 'piezas') return c.productIds.has(p.id);
   return false;
 }

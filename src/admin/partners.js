@@ -3,7 +3,7 @@
 import { html, raw } from '../lib/html.js';
 import { nowIso } from '../lib/db.js';
 import { waTo } from '../lib/notify.js';
-import { balance, commissionRule, partnerLink, storeLink } from '../lib/partners.js';
+import { accessBase, balance, commissionRule, partnerLink, storeLink } from '../lib/partners.js';
 import { money } from '../lib/pricing.js';
 import { audit, randomToken, sha256 } from '../lib/security.js';
 import * as V from '../lib/validate.js';
@@ -35,8 +35,8 @@ const FIELDS = [
   { k: 'status', label: 'Estado', type: 'select', options: [['activa', 'Activa'], ['pausada', 'Pausada (su enlace no suma)'], ['baja', 'De baja']] },
   { k: 'name', label: 'Nombre y apellido', req: true, max: 80 }, { k: 'email', label: 'Correo (para entrar a su portal)', type: 'email', req: true },
   { k: 'phone', label: 'WhatsApp', req: true, max: 30 }, { k: 'doc', label: 'Cédula (opcional)', max: 14, ph: 'V12345678' }, { k: 'city', label: 'Ciudad', max: 60 },
-  { k: 'code', label: 'Código para compartir', req: true, max: 24, help: 'Letras y números. Es también su enlace: /a/CÓDIGO' },
-  { k: 'slug', label: 'Dirección de su tienda (aliadas)', type: 'text', max: 40, help: '/e/esta-direccion · vacío = sin tienda' },
+  { k: 'code', label: 'Código para compartir', req: true, max: 24, help: 'Letras y números. En las embajadoras es también su enlace a la tienda: /a/CÓDIGO. En las aliadas solo identifica sus pedidos (ellas venden en su tienda).' },
+  { k: 'slug', label: 'Dirección de su tienda (aliadas)', type: 'text', max: 40, help: 'Su tienda: aliada.tudominio.com/esta-direccion (si el subdominio de aliadas está activo) o /e/esta-direccion · vacío = sin tienda' },
   { k: 'store_title', label: 'Nombre de su tienda', max: 60, help: 'Ella también lo puede cambiar desde su portal.' }, { k: 'store_bio', label: 'Presentación de su tienda', type: 'textarea', rows: 2, max: 300, wide: true },
   { k: 'commission_mode', label: 'Comisión', type: 'select', options: [['global', 'La general de Ajustes'], ['pct', 'Porcentaje propio'], ['monto', 'Monto fijo propio'], ['pct_monto', 'Porcentaje + monto fijo']] },
   { k: 'commission_bps', label: 'Porcentaje propio', type: 'pct', min: 0, maxv: 60 }, { k: 'commission_fixed_cents', label: 'Monto fijo propio', type: 'money' },
@@ -65,9 +65,9 @@ export async function edit(c, id) {
       const tk = randomToken(24);
       await db.run('UPDATE partners SET access_token_hash=?, access_expires=? WHERE id=?', [await sha256(tk), new Date(Date.now() + 72 * 3600e3).toISOString(), row.id]);
       await audit(db, c, 'socia_enlace_acceso', 'partners', row.id);
-      const link = `${c.base}/afiliadas/acceso?t=${tk}`;
+      const link = `${accessBase(c.base, row, await db.settings())}/afiliadas/acceso?t=${tk}`;
       shown = html`<section class="card notice"><h2>Enlace de acceso para ${row.name.split(' ')[0]}</h2><p>Sirve una vez y vence en 72 horas. Con él crea su contraseña y entra a su portal.</p><pre class="msg">${link}</pre>
-<a class="btn sm wa" href="${waTo(row.phone, `Hola, ${row.name.split(' ')[0]}. Bienvenida a THF. Entra aquí para crear tu contraseña y ver tu portal (vence en 72 horas): ${link}\n\nTu enlace para compartir es ${partnerLink(c.base, row)} y tu código ${row.code}.`)}" target="_blank" rel="noopener">Enviar por WhatsApp ↗</a></section>`;
+<a class="btn sm wa" href="${waTo(row.phone, `Hola, ${row.name.split(' ')[0]}. Bienvenida a THF. Entra aquí para crear tu contraseña y ver tu portal (vence en 72 horas): ${link}\n\n${row.kind === 'emprendedora' ? (row.slug ? `Tu tienda es ${storeLink(c.base, row, await db.settings())}` : 'Tu tienda estará lista muy pronto') : `Tu enlace para compartir es ${partnerLink(c.base, row)} y tu código ${row.code}`}.`)}" target="_blank" rel="noopener">Enviar por WhatsApp ↗</a></section>`;
     } else if (!isNew && (f._action === 'payout' || f._action === 'adjust')) {
       const r = needReauth(c);
       if (r) return r;
@@ -127,19 +127,22 @@ export async function edit(c, id) {
   const [bal, ledger, orders, clicks] = await Promise.all([
     balance(db, row.id), db.all('SELECT l.*, u.name uname, o.code FROM ledger_entries l LEFT JOIN users u ON u.id=l.user_id LEFT JOIN orders o ON o.id=l.order_id WHERE l.partner_id=? ORDER BY l.id DESC LIMIT 200', [row.id]),
     db.all('SELECT id, code, status, subtotal_cents, discount_cents, attribution_source, created_at FROM orders WHERE partner_id=? ORDER BY id DESC LIMIT 100', [row.id]),
-    db.n("SELECT COUNT(*) n FROM events WHERE partner_id=? AND type='ref_click'", [row.id]),
+    db.n(`SELECT COUNT(*) n FROM events WHERE partner_id=? AND type='${row.kind === 'emprendedora' ? 'page' : 'ref_click'}'`, [row.id]),
   ]);
   const rule = commissionRule(row, S);
-  const link = partnerLink(c.base, row), store = storeLink(c.base, row);
+  const store = storeLink(c.base, row, await db.settings());
+  const isB = row.kind === 'emprendedora';
+  const link = isB ? store : partnerLink(c.base, row); // las aliadas solo comparten su tienda
   const min = Number(S['programs.payout_min_usd'] || 0) * 100;
   const body = html`${shown}
-<div class="kpis"><div class="kpi"><small>Visitas por su enlace</small><b>${clicks}</b></div><div class="kpi"><small>Pedidos</small><b>${orders.length}</b></div>
+<div class="kpis"><div class="kpi"><small>${isB ? 'Visitas a su tienda' : 'Visitas por su enlace'}</small><b>${clicks}</b></div><div class="kpi"><small>Pedidos</small><b>${orders.length}</b></div>
 <div class="kpi"><small>Disponible para pagar</small><b>${money(bal.available)}</b></div><div class="kpi"><small>En espera · ya pagado</small><b>${money(bal.held)} · ${money(bal.paid)}</b></div></div>
-<div class="cols"><section class="card"><h2>Enlace y código</h2><p class="mono">${link}</p><p><button class="btn sm ghost" data-copy="${link}">Copiar enlace</button> <a class="btn sm ghost" href="/admin/afiliadas/${row.id}/qr.svg" download="qr-${row.code}.svg">Descargar QR</a></p>
-${store ? html`<p>Tienda: <a href="${store}" target="_blank" rel="noopener">${store}</a></p>
+<div class="cols"><section class="card"><h2>${isB ? 'Su tienda' : 'Enlace y código'}</h2>${link ? html`<p class="mono">${link}</p><p><button class="btn sm ghost" data-copy="${link}">Copiar enlace</button> <a class="btn sm ghost" href="/admin/afiliadas/${row.id}/qr.svg" download="qr-${row.code}.svg">Descargar QR</a>${isB ? html` <a class="btn sm ghost" href="${store}" target="_blank" rel="noopener">Ver su tienda ↗</a>` : ''}</p>` : html`<p class="muted">Todavía no tiene tienda: escribe la "Dirección de su tienda" abajo, en Datos.</p>`}
+${isB ? html`<p class="help">Las aliadas venden solo en su tienda: no tienen enlace ni código de descuento para la tienda principal. Su código (${row.code}) solo identifica sus pedidos.</p>` : ''}
+${store ? html`
 <p class="help">Ella edita en su portal (Mi tienda) el título, el subtítulo, los colores de fondo y de texto y el banner; en Mis piezas elige precio y foto de cada pieza.
 ${row.store_bg ? html`Colores actuales: <span class="swatch" style="background:${/^#[0-9A-F]{6}$/i.test(row.store_bg) ? row.store_bg : '#fff'}"></span> fondo · <span class="swatch" style="background:${/^#[0-9A-F]{6}$/i.test(row.store_fg || '') ? row.store_fg : '#000'}"></span> texto. ` : ''}Las fotos que puede elegir se preparan en <a href="/admin/aliadas-imagenes">Imágenes para aliadas</a>.</p>` : ''}
-<p class="help">Comisión: ${rule.mode === 'pct' ? `${rule.bps / 100} %` : rule.mode === 'monto' ? `${money(rule.fixed)} por ${rule.per}` : `${rule.bps / 100} % + ${money(rule.fixed)} por ${rule.per}`}${rule.own ? ' (propia)' : ' (general)'}${row.kind === 'emprendedora' ? ' · en su tienda gana la diferencia entre su precio y el costo de aliada' : ''}.</p></section>
+<p class="help">${isB ? 'Gana la diferencia entre su precio y el costo de aliada de cada pieza vendida en su tienda.' : html`Comisión: ${rule.mode === 'pct' ? `${rule.bps / 100} %` : rule.mode === 'monto' ? `${money(rule.fixed)} por ${rule.per}` : `${rule.bps / 100} % + ${money(rule.fixed)} por ${rule.per}`}${rule.own ? ' (propia)' : ' (general)'}.`}</p></section>
 <aside class="stack"><section class="card"><h2>Acceso a su portal</h2><p>${row.pw_hash ? `Ya creó su contraseña · último acceso ${fmt.date(row.last_login_at)}` : 'Todavía no entra a su portal.'}</p>
 <form method="post">${csrf(c)}<input type="hidden" name="_action" value="access"><button class="btn sm ghost">Crear enlace de acceso</button></form>
 <p><a class="btn sm ghost" href="/admin/afiliadas/${row.id}/vista" target="_blank" rel="noopener">Ver como ella ↗</a></p></section></aside></div>
@@ -170,10 +173,12 @@ export async function viewAs(c, id) {
 }
 
 export async function qr(c, id) {
-  const p = await c.db.first('SELECT code FROM partners WHERE id=?', [id]);
+  const p = await c.db.first('SELECT code, kind, slug FROM partners WHERE id=?', [id]);
   if (!p) throw new HttpError(404);
   const { qrSvg } = await import('../lib/qr.js');
-  return new Response(qrSvg(partnerLink(c.base, p)), { headers: { 'Content-Type': 'image/svg+xml', 'Content-Disposition': `attachment; filename="qr-${p.code}.svg"`, 'Cache-Control': 'no-store' } });
+  const qrLink = p.kind === 'emprendedora' ? storeLink(c.base, p, await c.db.settings()) : partnerLink(c.base, p);
+  if (!qrLink) throw new HttpError(404);
+  return new Response(qrSvg(qrLink), { headers: { 'Content-Type': 'image/svg+xml', 'Content-Disposition': `attachment; filename="qr-${p.code}.svg"`, 'Cache-Control': 'no-store' } });
 }
 
 // Comisiones por pagar: todas las afiliadas con saldo disponible

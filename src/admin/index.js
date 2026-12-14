@@ -20,6 +20,7 @@ import * as partners from './partners.js';
 import * as analytics from './analytics.js';
 import * as notifyAdmin from './notify.js';
 import * as paymethods from './paymethods.js';
+import * as storefront from './storefront.js';
 import { audit, safeEqual } from '../lib/security.js';
 import { loadBundledFiles } from '../lib/bundled.js';
 import { afterWrite } from './common.js';
@@ -84,6 +85,7 @@ export async function handle(c) {
   if (path === '/admin/socias' || path.startsWith('/admin/socias/')) return redirect('/admin/afiliadas' + path.slice(13) + url.search, 301);
   if (path === '/admin/aliadas-imagenes') return aliadas.page(c);
   if (path === '/admin/integraciones') return integ.page(c);
+  if (path === '/admin/tienda') return storefront.page(c);
   if (path === '/admin/afiliadas') return partners.list(c);
   if (path === '/admin/comisiones' || path === '/admin/comisiones.csv') return partners.payable(c);
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+|nueva)$/))) return partners.edit(c, m[1]);
@@ -106,6 +108,7 @@ export async function handle(c) {
   if (path === '/admin/pedidos') return orders.list(c);
   if ((m = path.match(/^\/admin\/pedidos\/(\d+)$/))) return orders.detail(c, Number(m[1]));
   if (path === '/admin/piezas') return products.list(c);
+  if (path === '/admin/piezas/acciones' && method === 'POST') return products.actions(c);
   if ((m = path.match(/^\/admin\/piezas\/(\d+|nuevo)$/))) return products.edit(c, m[1]);
   if (path === '/admin/looks') return looks.list(c);
   if ((m = path.match(/^\/admin\/looks\/(\d+|nuevo)$/))) return looks.edit(c, m[1]);

@@ -150,8 +150,13 @@ export async function track(c) {
   try { d = await readJson(c.req, 4096); } catch { return new Response(null, { status: 204 }); }
   const ref = refCookie(c);
   delete d.partner_id;
-  if (ref) {
-    const p = await c.db.first("SELECT id FROM partners WHERE code=? AND status='activa'", [ref]);
+  const st = d.type === 'page' && typeof d.store === 'string' && /^[a-z0-9-]{2,40}$/.test(d.store) ? d.store : '';
+  delete d.store;
+  if (st) {
+    const p = await c.db.first("SELECT id FROM partners WHERE slug=? AND kind='emprendedora' AND status='activa'", [st]);
+    if (p) d.partner_id = p.id;
+  } else if (ref) {
+    const p = await c.db.first("SELECT id FROM partners WHERE code=? AND status='activa' AND kind<>'emprendedora'", [ref]);
     if (p) d.partner_id = p.id;
   }
   if (d.product && /^[a-z0-9-]{1,80}$/.test(d.product)) d.product_id = (await c.db.first('SELECT id FROM products WHERE slug=?', [d.product]))?.id;

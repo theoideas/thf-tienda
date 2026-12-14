@@ -6,6 +6,8 @@ import { audit } from '../lib/security.js';
 import { HttpError, readForm, redirect } from '../http.js';
 import { FormError, badge, csrf, empty, field, fmt, layout, parseField } from './ui.js';
 import { afterWrite, mediaMap, needReauth } from './common.js';
+import { membersAction, membersBox } from './groups.js';
+import { detachGroup } from '../lib/membership.js';
 
 const THEME_NAMES = { arena: 'Arena (claro)', marino: 'Marino', burdeos: 'Burdeos', oliva: 'Oliva', rosa: 'Rosa (infantil)', negro: 'Negro' };
 const SEO_FIELDS = [
@@ -66,9 +68,10 @@ export const SPECS = {
     },
   },
   colecciones: {
-    table: 'collections', title: 'Colecciones', one: 'colección', active: 'collections', order: 'sort, id',
-    cols: [['name', 'Nombre'], ['slug', 'Dirección'], ['theme', 'Tono'], ['visible', 'Visible', fmt.bool], ['n', 'Piezas']],
-    listSql: 'SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.collection_id=c.id AND p.status=\'published\') n FROM collections c ORDER BY c.sort, c.id',
+    table: 'collections', title: 'Colecciones', one: 'colección', active: 'collections', order: 'sort, id', rel: 'col', toggle: 'visible',
+    intro: 'Toca el nombre para editar la colección y asignarle piezas. Una pieza puede estar en varias colecciones a la vez.',
+    cols: [['name', 'Nombre'], ['slug', 'Dirección'], ['theme', 'Tono'], ['visible', 'Visible', fmt.bool], ['n', 'Piezas publicadas']],
+    listSql: 'SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.status=\'published\' AND (p.collection_id=c.id OR EXISTS (SELECT 1 FROM product_collections x WHERE x.product_id=p.id AND x.collection_id=c.id))) n FROM collections c ORDER BY c.sort, c.id',
     publicUrl: (r) => `/coleccion/${r.slug}`,
     fields: [
       { k: 'name', label: 'Nombre', req: true, max: 80 }, { k: 'slug', label: 'Dirección web', type: 'slug', req: true, help: 'thf…/coleccion/esta-direccion' },
@@ -76,8 +79,16 @@ export const SPECS = {
       { k: 'audience', label: 'Público', ph: 'Niñas de 4 a 10 años' },
       { k: 'theme', label: 'Tono de color', type: 'select', options: THEMES.map((t) => [t, THEME_NAMES[t]]) },
       { k: 'intro', label: 'Introducción corta', type: 'textarea', rows: 2, wide: true, max: 400 },
+      { k: 'meta_items', label: 'Puntos bajo la introducción (uno por línea)', type: 'textarea', rows: 4, wide: true, max: 400,
+        help: 'Ej.: "{piezas} piezas", "Baño de oro 18k", "Cada set {precio}". {piezas} se cambia solo por la cantidad de piezas y {precio} por el precio más bajo de la colección. Vacío = no se muestran.' },
+      { k: 'cta_text', label: 'Texto del botón', max: 40, ph: 'Ver las piezas', help: 'Vacío = sin botón.' },
+      { k: 'note', label: 'Nota destacada (opcional)', type: 'textarea', rows: 2, wide: true, max: 400, help: 'Sale junto a la historia, con una línea al lado. Lo que escribas antes de los dos puntos sale en negrita.' },
+      { k: 'link_text', label: 'Enlace extra: texto (opcional)', max: 80, ph: 'El Valle del Espíritu Santo en la Bitácora' },
+      { k: 'link_url', label: 'Enlace extra: dirección', type: 'link', help: 'Una página de la tienda (/#lugar-…) o un enlace https://' },
       { k: 'story', label: 'Historia (un párrafo por línea)', type: 'textarea', rows: 7, wide: true },
-      { k: 'hero_media_id', label: 'Foto grande', type: 'media' }, { k: 'card_media_id', label: 'Foto de tarjeta', type: 'media' },
+      { k: 'hero_media_id', label: 'Foto grande de la cabecera', type: 'media' }, { k: 'card_media_id', label: 'Foto de la tarjeta (en el inicio)', type: 'media' },
+      { k: 'collage_media_1', label: 'Collage · foto 1 (opcional)', type: 'media', help: 'Si pones fotos de collage (hasta 4), la cabecera y la tarjeta muestran el collage en vez de la foto grande. Así se ve Candy Girl.' },
+      { k: 'collage_media_2', label: 'Collage · foto 2', type: 'media' }, { k: 'collage_media_3', label: 'Collage · foto 3', type: 'media' }, { k: 'collage_media_4', label: 'Collage · foto 4', type: 'media' },
       { k: 'group_by_place', label: 'Agrupar las piezas por lugar de la Bitácora', type: 'bool', wide: true },
       { k: 'visible', label: 'Visible en la tienda', type: 'bool' }, { k: 'coming_soon', label: 'Mostrar como "muy pronto"', type: 'bool' },
       { k: 'sort', label: 'Orden', type: 'int' }, ...SEO_FIELDS,
@@ -85,10 +96,10 @@ export const SPECS = {
     defaults: { theme: 'arena', visible: 1, sort: 10 }, stamp: true,
   },
   lugares: {
-    table: 'places', title: 'Bitácora · lugares', one: 'lugar', active: 'places', order: 'sort, id',
-    intro: 'Cada lugar es un capítulo de la Bitácora del inicio, en el orden de la ruta (oeste → norte → este → sur). Cada pieza pertenece a un solo lugar.',
-    cols: [['sort', '#'], ['name', 'Lugar'], ['direction', 'Punto'], ['n', 'Piezas'], ['visible', 'Visible', fmt.bool]],
-    listSql: 'SELECT l.*, (SELECT COUNT(*) FROM products p WHERE p.place_id=l.id AND p.status=\'published\' AND p.in_catalog=1) n FROM places l ORDER BY l.sort, l.id',
+    table: 'places', title: 'Bitácora · lugares', one: 'lugar', active: 'places', order: 'sort, id', rel: 'place', toggle: 'visible',
+    intro: 'Cada lugar es un capítulo de la Bitácora del inicio, en el orden de la ruta (oeste → norte → este → sur). Toca el nombre para editarlo y asignarle piezas: una pieza puede estar en varios lugares.',
+    cols: [['name', 'Lugar'], ['sort', 'Orden'], ['direction', 'Punto'], ['n', 'Piezas en la Bitácora'], ['visible', 'Visible', fmt.bool]],
+    listSql: 'SELECT l.*, (SELECT COUNT(*) FROM products p WHERE p.status=\'published\' AND p.in_catalog=1 AND p.in_bitacora=1 AND (p.place_id=l.id OR EXISTS (SELECT 1 FROM product_places x WHERE x.product_id=p.id AND x.place_id=l.id))) n FROM places l ORDER BY l.sort, l.id',
     publicUrl: (r) => `/#lugar-${r.slug}`,
     fields: [
       { k: 'name', label: 'Nombre', req: true }, { k: 'slug', label: 'Identificador', type: 'slug', req: true },
@@ -104,8 +115,10 @@ export const SPECS = {
     defaults: { direction: 'N', visible: 1, sort: 99, lat: 11.0, lon: -63.9, map_pos: 's' },
   },
   categorias: {
-    table: 'categories', title: 'Categorías', one: 'categoría', active: 'categories', order: 'sort, id',
-    cols: [['name', 'Nombre'], ['slug', 'Identificador'], ['sort', 'Orden']],
+    table: 'categories', title: 'Categorías', one: 'categoría', active: 'categories', order: 'sort, id', rel: 'cat',
+    intro: 'Collares, sets, pulseras… Una pieza puede estar en varias categorías: por ejemplo, un set aparece en "Sets y conjuntos" y también en "Collares".',
+    cols: [['name', 'Nombre'], ['slug', 'Identificador'], ['sort', 'Orden'], ['n', 'Piezas publicadas']],
+    listSql: 'SELECT k.*, (SELECT COUNT(*) FROM products p WHERE p.status=\'published\' AND (p.category_id=k.id OR EXISTS (SELECT 1 FROM product_categories x WHERE x.product_id=p.id AND x.category_id=k.id))) n FROM categories k ORDER BY k.sort, k.id',
     fields: [{ k: 'name', label: 'Nombre', req: true }, { k: 'slug', label: 'Identificador', type: 'slug', req: true }, { k: 'sort', label: 'Orden', type: 'int' }],
     defaults: { sort: 10 },
   },
@@ -165,8 +178,10 @@ export async function list(c, spec, key) {
   const body = html`${spec.intro ? html`<p class="intro">${spec.intro}${spec.introLink ? html` <a href="${spec.introLink[0]}">${spec.introLink[1]}</a>` : ''}</p>` : ''}
 ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr>${spec.cols.map(([, l]) => html`<th>${l}</th>`)}<th></th></tr></thead><tbody>
 ${rows.map((r) => html`<tr>${spec.cols.map(([k, , f], i) => html`<td>${i === 0 ? html`<a href="/admin/${key}/${r.id}">${f ? f(r[k]) : r[k]}</a>` : f ? f(r[k]) : r[k] ?? '—'}</td>`)}
-<td class="r">${spec.publicUrl ? html`<a class="link" href="${spec.publicUrl(r)}" target="_blank" rel="noopener">Ver ↗</a>` : ''}</td></tr>`)}</tbody></table></div>` : empty('Todavía no hay registros.')}`;
-  return layout(c, { title: spec.title, active: spec.active, body, actions: html`${spec.listActions ? spec.listActions(c) : ''}<a class="btn" href="/admin/${key}/nuevo">Agregar ${spec.one}</a>` });
+<td class="r"><div class="rowacts"><a class="btn sm ghost" href="/admin/${key}/${r.id}">Editar${spec.rel ? ' y asignar piezas' : ''}</a>${spec.publicUrl ? html`<a class="btn sm ghost" href="${spec.publicUrl(r)}" target="_blank" rel="noopener">Ver ↗</a>` : ''}
+${spec.toggle ? html`<form method="post" action="/admin/${key}/${r.id}">${csrf(c)}<button class="btn sm ghost" name="_action" value="toggle">${r[spec.toggle] ? 'Ocultar' : 'Mostrar'}</button></form>` : ''}
+<form method="post" action="/admin/${key}/${r.id}" data-confirm="¿Eliminar «${r.name || r.title || spec.one}»? ${spec.rel ? 'Las piezas no se borran: siguen en la tienda y en sus otros grupos.' : 'No se puede deshacer.'}">${csrf(c)}<button class="btn sm ghost bad" name="_action" value="delete">Eliminar</button></form></div></td></tr>`)}</tbody></table></div>` : empty('Todavía no hay registros.')}`;
+  return layout(c, { title: spec.title, active: spec.active, body, actions: html`${spec.listActions ? spec.listActions(c) : ''}<a class="btn" href="/admin/${key}/nuevo">+ Agregar ${spec.one}</a>` });
 }
 
 export async function edit(c, spec, key, id, extra = {}) {
@@ -179,6 +194,13 @@ export async function edit(c, spec, key, id, extra = {}) {
   if (c.req.method === 'POST') {
     const f = await readForm(c.req);
     if (f._action === 'delete' && !isNew) return remove(c, spec, key, row);
+    if (f._action === 'toggle' && !isNew && spec.toggle) {
+      await c.db.run(`UPDATE ${spec.table} SET ${spec.toggle}=? WHERE id=?`, [row[spec.toggle] ? 0 : 1, row.id]);
+      await audit(c.db, c, row[spec.toggle] ? 'ocultar' : 'mostrar', spec.table, row.id);
+      await afterWrite(c);
+      return redirect(`/admin/${key}?msg=${encodeURIComponent(`«${row.name || row.title}» ${row[spec.toggle] ? 'quedó oculta' : 'ahora se ve en la tienda'}.`)}`, 303);
+    }
+    if (spec.rel && !isNew && String(f._action || '').startsWith('members_')) return membersAction(c, spec.rel, row.id, key, f);
     try {
       const vals = {};
       for (const fl of spec.fields) if (!fl.ro) vals[fl.k] = parseField(fl, f[fl.k]);
@@ -208,12 +230,15 @@ export async function edit(c, spec, key, id, extra = {}) {
   <div class="bar"><button class="btn">Guardar</button>${!isNew && spec.publicUrl ? html`<a class="link" href="${spec.publicUrl(row)}" target="_blank" rel="noopener">Ver en la tienda ↗</a>` : ''}</div>
 </form>
 ${extra.after || ''}
+${spec.rel && !isNew ? await membersBox(c, spec.rel, row.id, key) : spec.rel ? html`<p class="flash">Guarda primero; después podrás asignarle piezas aquí mismo.</p>` : ''}
 ${!isNew ? html`<form method="post" class="danger" data-confirm="¿Eliminar esta ${spec.one}? No se puede deshacer.">${csrf(c)}<input type="hidden" name="_action" value="delete"><button class="btn ghost bad sm">Eliminar ${spec.one}</button></form>` : ''}`;
   return layout(c, { title: isNew ? `Nueva ${spec.one}` : row.name || row.title || spec.one, active: spec.active, body, actions: html`<a class="btn ghost" href="/admin/${key}">← ${spec.title}</a>` });
 }
 
 async function remove(c, spec, key, row) {
   try {
+    // Las piezas no se borran: las que tenían esto como principal pasan a otra de sus colecciones, categorías o lugares
+    if (spec.rel) await detachGroup(c.db, spec.rel, row.id);
     await c.db.run(`DELETE FROM ${spec.table} WHERE id=?`, [row.id]);
   } catch (e) {
     if (/FOREIGN KEY|constraint/i.test(String(e?.message))) {

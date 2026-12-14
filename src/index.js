@@ -12,6 +12,7 @@ import * as shop from './shop.js';
 import { portal } from './portal.js';
 import { activeCampaigns } from './lib/campaigns.js';
 import { refreshRateIfStale } from './lib/rates.js';
+import { aliadaHost } from './lib/partners.js';
 
 const PAGES = [
   [/^\/$/, (c) => P.home(c)],
@@ -44,6 +45,21 @@ async function route(c) {
     return redirect('/setup');
   }
   await ensureMigrated(c.db);
+  // Aliadas en su propio subdominio (Ajustes → Aliadas): ahí solo viven su portal y sus tiendas
+  const aH = aliadaHost(await c.db.settings());
+  if (aH) {
+    c.onAliada = url.hostname.toLowerCase() === aH;
+    if (c.onAliada) {
+      c.mainBase = String(c.env.SITE_URL || '').replace(/\/$/, '') || `https://${aH.split('.').slice(1).join('.')}`;
+      c.base = `https://${aH}`;
+      const r = await aliadaRoute(c, path);
+      if (r) return r;
+      return redirect(c.mainBase + path + url.search, 302);
+    }
+    // En el dominio principal, las tiendas de aliadas se mudan a su subdominio
+    { const r = path.match(/^\/e\/([a-z0-9-]{2,40})\/?$/); if (r) return redirect(`https://${aH}/${r[1]}${url.search}`, 301); }
+  }
+  c.mainBase = c.mainBase || c.base;
   if (path.startsWith('/admin')) return admin.handle(c);
 
   // Tasa del BCV en modo automático: se actualiza sola en segundo plano
@@ -89,6 +105,35 @@ async function route(c) {
     }
   }
   throw new HttpError(404);
+}
+
+// Subdominio de aliadas: portal, tiendas (/slug o /e/slug), API del carrito, pedidos y fotos. Todo lo demás va a la tienda principal.
+const ALIADA_RESERVED = new Set(['afiliadas', 'socias', 'api', 'pedido', 'media', 'css', 'js', 'brand', 'assets', 'files', 'admin', 'cuenta', 'ir', 'e', 'a', 'r', 'descarga']);
+async function aliadaRoute(c, path) {
+  const method = c.req.method;
+  if (path === '/' || path === '') return redirect('/afiliadas', 302);
+  if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /afiliadas\nDisallow: /api/\nDisallow: /pedido/\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (path === '/afiliadas' || path.startsWith('/afiliadas/')) return portal(c);
+  if (path.startsWith('/api/')) {
+    if (path === '/api/me' && method === 'GET') return api.me(c);
+    if (method !== 'POST') throw new HttpError(405);
+    if (path === '/api/quote') return api.quoteApi(c);
+    if (path === '/api/orders') return api.createOrder(c);
+    if (path === '/api/t') return api.track(c);
+    const m = path.match(/^\/api\/orders\/(THF-\d{4}-\d{6})\/(pago|metodo|monto)$/);
+    if (m) return m[2] === 'pago' ? api.orderPayment(c, m[1]) : m[2] === 'metodo' ? api.orderMethod(c, m[1]) : api.orderDue(c, m[1]);
+    return null;
+  }
+  if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405);
+  if (path.startsWith('/media/u/')) return P.media(c, path.slice(7));
+  if (path === '/ir/whatsapp') return P.goWhatsapp(c);
+  if (path === '/favicon.ico') return redirect('/brand/favicon.svg', 301);
+  let m = path.match(/^\/pedido\/(THF-\d{4}-\d{6})$/);
+  if (m) return shop.orderPage(c, m[1]);
+  m = path.match(/^\/(?:e\/)?([a-z0-9-]{2,40})\/?$/);
+  // Solo si es la tienda de una aliada activa; cualquier otra página (catálogo, colecciones, piezas…) va a la tienda principal
+  if (m && !ALIADA_RESERVED.has(m[1]) && (await c.db.first("SELECT id FROM partners WHERE slug=? AND kind='emprendedora' AND status='activa'", [m[1]]))) return cachedPage(c, () => shop.storePage(c, m[1]));
+  return null;
 }
 
 // Caché en el borde de Cloudflare para páginas públicas (solo funciona con dominio propio; en workers.dev se ignora).
@@ -137,8 +182,8 @@ export default {
       else if (status === 500) res = await P.errorPage(c, 500, 'Algo salió mal', 'Ya quedó registrado. Intenta de nuevo en un momento.');
       else res = await P.errorPage(c, status, 'No se pudo completar', (e instanceof HttpError && e.message) || 'Solicitud no permitida.');
     }
-    // Las páginas públicas en HTML no se guardan en el navegador por mucho tiempo, para que los cambios del panel se vean pronto
     const ct = res.headers.get('Content-Type') || '';
+    // Las páginas públicas en HTML no se guardan en el navegador por mucho tiempo, para que los cambios del panel se vean pronto
     if (ct.startsWith('text/html') && !res.headers.has('Cache-Control')) {
       res = new Response(res.body, res);
       res.headers.set('Cache-Control', 'public, max-age=60, must-revalidate');

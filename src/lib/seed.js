@@ -1,6 +1,7 @@
 // Primera instalación: crea las tablas y carga colecciones, lugares, piezas, looks, envíos y ajustes.
 import { nowIso } from './db.js';
 import { createSchema } from './migrate.js';
+import { backfill } from './membership.js';
 import { recomputeProductCost, unitCostMc } from './costs.js';
 import { SEED as S } from './seed-data.js';
 
@@ -144,6 +145,7 @@ export async function install(db) {
   await seedV2(db);
   await seedV3(db);
   await seedV4(db);
+  await seedV5(db);
 }
 
 // ---------------------------------------------------------------- versión 2 (idempotente: solo agrega lo que falta)
@@ -210,6 +212,25 @@ async function seedV3(db) {
 // v4: crédito de la agencia en el pie de página (ajustes nuevos)
 async function seedV4(db) { await fillSettings(db); }
 
-export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4 };
+// Versión 5: cada pieza conserva su colección, categoría y lugar (ahora en las tablas de pertenencia múltiple).
+// Las piezas que estaban como "solo dentro de looks" pasan a verse en la tienda: publicada = visible, salvo que la marca la oculte.
+async function seedV5(db) {
+  await fillSettings(db);
+  await backfill(db);
+  await db.run('UPDATE products SET in_catalog=1 WHERE in_catalog=0');
+  // La etiqueta de cada tarjeta queda como se veía hasta hoy; desde ahora la marca la cambia o la borra en el panel
+  await db.run("UPDATE products SET tag_text='Oferta', tag_bg='#3D1011', tag_fg='#FFFFFF' WHERE tag_text='' AND offer_cents IS NOT NULL");
+  await db.run("UPDATE products SET tag_text=REPLACE(audience,'Niñas de ','') WHERE tag_text='' AND audience<>''");
+  await db.run("UPDATE products SET tag_text='Bajo pedido' WHERE tag_text=''");
+  // Los textos de la cabecera de cada colección quedan como se veían; desde ahora se editan en Colecciones
+  await db.run("UPDATE collections SET meta_items=?, cta_text=? WHERE meta_items='' AND cta_text=''", ['{piezas} piezas\nBaño de oro 18k\nHecho a mano bajo pedido', 'Ver las piezas']);
+  await db.run("UPDATE collections SET meta_items=meta_items || ?, link_text=?, link_url=? WHERE slug='linea-religiosa' AND link_text=''", ['\nCada set {precio}', 'El Valle del Espíritu Santo en la Bitácora', '/#lugar-valle-del-espiritu-santo']);
+  // El collage de niñas de Candy Girl queda igual, ahora como fotos editables de la colección
+  const girls = ['gummy-star', 'confeti-cream', 'primavera-cookie', 'arcoiris'];
+  for (let i = 0; i < 4; i++) await db.run(`UPDATE collections SET collage_media_${i + 1}=(SELECT id FROM media WHERE path=? ORDER BY id LIMIT 1) WHERE slug='candy-girl' AND collage_media_${i + 1} IS NULL`, [`seed/cg-${girls[i]}-nina.webp`]);
+  await db.run("UPDATE collections SET note=? WHERE slug='candy-girl' AND note=''", ['Para las más pequeñas: contienen piezas pequeñas. Recomendamos usarlas con supervisión de un adulto y guardarlas fuera del alcance de niños menores de 3 años.']);
+}
+
+export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4, 5: seedV5 };
 // Para las instalaciones que ya existían: carga en el almacenamiento privado los PDF incluidos en /files
 export { fillSettings };

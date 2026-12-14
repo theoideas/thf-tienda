@@ -2037,3 +2037,21 @@ body.is-store{background:var(--st-bg);color:var(--st-fg)}
 }
 @keyframes ppUp{from{transform:translateY(100%)}to{transform:none}}
 @media (hover:none){.pcard .sw-row{top:auto;right:auto;bottom:12px;left:12px}}
+
+/* Bitácora: cuando un lugar tiene muchas piezas, se deslizan en una fila (sin desbordar el capítulo) */
+.chapter-pieces.many{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding-bottom:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;-webkit-overflow-scrolling:touch;max-width:100%}
+.chapter-pieces.many>.piece-chip{flex:0 0 min(230px,72%);scroll-snap-align:start}
+
+/* Variante de color en el carrito: solo la muestra del color */
+.cdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgba(13,12,11,.2);vertical-align:-2px;margin-right:6px}
+
+/* Nombre de la opción (piedra) al pasar el cursor sobre su color */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 9px);left:50%;transform:translate(-50%,4px);background:var(--negro);color:var(--blanco);font:500 .62rem/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;padding:7px 9px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:6}
+[data-tip]:hover::after,[data-tip]:focus-visible::after,[data-tip]:focus-within::after,[data-tip].tip-on::after{opacity:1;transform:translate(-50%,0)}
+.vpick [data-tip]::after{bottom:auto;top:calc(100% + 9px);transform:translate(-50%,-4px)}
+.vpick [data-tip]:hover::after,.vpick [data-tip]:focus-within::after,.vpick [data-tip].tip-on::after{transform:translate(-50%,0)}
+/* Panel de aliadas en su subdominio: cabecera sencilla, sin el menú de la tienda */
+.pt-hdr .wrap{display:flex;align-items:center;gap:18px}
+.pt-hdr-t{margin-left:auto;font-size:.7rem;letter-spacing:.22em;text-transform:uppercase;opacity:.75}
+.pt-ftr{padding-top:28px}

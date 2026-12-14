@@ -60,7 +60,7 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
 | `DATABASE_URL` | Sí | Dirección del *transaction pooler* de Supabase |
 | `DATABASE_CA` | Recomendada | Certificado de Supabase |
 | `SUPABASE_URL` | Sí | URL del proyecto |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (secreta): `sb_secret_…` nueva o `service_role` antigua |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (secreta) |
 | `SUPABASE_BUCKET` | No | Nombre del bucket privado (por defecto `thf`) |
 | `THF_PEPPER` | Sí | 32 o más caracteres al azar. **No la cambies nunca**: si cambia, nadie puede entrar. |
 | `SETUP_TOKEN` | Sí | 16 o más caracteres; se usa una sola vez en `/setup` |
@@ -105,6 +105,17 @@ Las variables opcionales de la tabla de arriba (Resend, Telegram, webhook, verif
 **Dominio en Cloudflare**: agrega el dominio (plan Free), cambia los nameservers donde lo compraste, y en Workers → `thf` → **Dominios y rutas** agrega `tudominio.com`. Pon `SITE_URL` en `wrangler.toml` y vuelve a publicar.
 
 ---
+
+## Aliadas en su propio subdominio (versión 5)
+
+El portal y las tiendas de las aliadas pueden vivir en un subdominio (por ejemplo `aliada.thfaccesorios.com`), separados de los precios y productos de la tienda principal. Las embajadoras siguen en el dominio principal.
+
+1. En Vercel: **Settings → Domains → Add** `aliada.tudominio.com` (el mismo proyecto). Vercel te dice el registro DNS (un `CNAME` a `cname.vercel-dns.com`).
+2. Pon ese registro donde administras el DNS del dominio y espera a que Vercel lo marque como válido.
+3. Si usas Turnstile, agrega también el subdominio en los dominios del widget en Cloudflare.
+4. En el panel: **Ajustes → Aliadas** → escribe `aliada.tudominio.com` y guarda.
+
+Desde ese momento: `tudominio.com/e/rosa` lleva a `aliada.tudominio.com/rosa`; el enlace de acceso de una aliada abre en el subdominio; si una aliada entra por el portal principal, se la envía al suyo (y una embajadora que entre por el subdominio, a la tienda principal). En el subdominio no existe el panel ni el catálogo principal: esas direcciones llevan a la tienda principal. Para volver atrás, deja el campo vacío.
 
 ## Lo primero que hay que cargar en el panel
 

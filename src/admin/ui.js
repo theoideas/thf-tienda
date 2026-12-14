@@ -13,7 +13,7 @@ export const NAV = [
   ['Programas', [['/admin/afiliadas', 'Embajadoras y aliadas', 'partners', 'ADMIN'], ['/admin/aliadas-imagenes', 'Imágenes para aliadas', 'aliada_assets', 'ADMIN'], ['/admin/comisiones', 'Comisiones por pagar', 'payable', 'ADMIN']]],
   ['Analítica', [['/admin/analitica', 'Resumen', 'analytics', 'ADMIN'], ['/admin/utm', 'Enlaces UTM', 'utm', 'ADMIN']]],
   ['Biblioteca', [['/admin/biblioteca', 'Guías y ebooks', 'digital']]],
-  ['Sitio', [['/admin/ajustes#tienda', 'Editor de la tienda', 'store', 'ADMIN'], ['/admin/avisos', 'Avisos', 'notify', 'ADMIN'], ['/admin/seo', 'SEO, IA y GEO', 'seo'], ['/admin/integraciones', 'Integraciones', 'integrations', 'ADMIN'], ['/admin/ajustes', 'Ajustes', 'settings', 'ADMIN'],
+  ['Sitio', [['/admin/tienda', 'Banners y páginas', 'store', 'ADMIN'], ['/admin/ajustes#tienda', 'Colores y barra de aviso', 'store_colors', 'ADMIN'], ['/admin/avisos', 'Avisos', 'notify', 'ADMIN'], ['/admin/seo', 'SEO, IA y GEO', 'seo'], ['/admin/integraciones', 'Integraciones', 'integrations', 'ADMIN'], ['/admin/ajustes', 'Ajustes', 'settings', 'ADMIN'],
     ['/admin/usuarios', 'Usuarios', 'users', 'ADMIN'], ['/admin/auditoria', 'Auditoría', 'audit', 'ADMIN']]],
 ];
 
@@ -23,7 +23,7 @@ export function layout(c, { title, active, body, actions = '' }) {
   const err = c.url.searchParams.get('err');
   return htmlRes(html`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="${c.sess?.csrf || ''}"><title>${title} · Panel THF</title>
-<link rel="icon" href="/brand/favicon.svg"><link rel="stylesheet" href="/assets/admin/admin.css?v=4"></head>
+<link rel="icon" href="/brand/favicon.svg"><link rel="stylesheet" href="/assets/admin/admin.css?v=5"></head>
 <body><div class="shell">
 <aside class="side" id="side"><a class="brand" href="/admin">THF <span>panel</span></a>
 <nav>${NAV.map(([g, all]) => { const items = all.filter((i) => !i[3] || u.role === i[3]); if (!items.length) return '';
@@ -35,7 +35,7 @@ export function layout(c, { title, active, body, actions = '' }) {
 ${msg ? html`<p class="flash ok" role="status">${msg}</p>` : ''}${err ? html`<p class="flash bad" role="alert">${err}</p>` : ''}
 ${body}</main></div>
 <div class="picker" id="picker" hidden></div>
-<script src="/assets/admin/admin.js?v=4" defer></script></body></html>`, 200, { 'Cache-Control': 'no-store' });
+<script src="/assets/admin/admin.js?v=5" defer></script></body></html>`, 200, { 'Cache-Control': 'no-store' });
 }
 
 export const csrf = (c) => raw(`<input type="hidden" name="_csrf" value="${esc(c.sess?.csrf || '')}">`);
@@ -78,23 +78,29 @@ export function field(f, v, ctx = {}) {
       const cv = readColors(v) || { label: 'Color de la piedra', shape: 'circle', items: [] };
       const row = (x) => html`<div class="cv-row" data-cv-row><input type="color" value="${x.hex || '#D9C7B8'}" data-cv-hex aria-label="Color"><input value="${x.name}" maxlength="30" placeholder="Ej. Cuarzo rosa" data-cv-name aria-label="Nombre"><label class="chk"><input type="checkbox" data-cv-on${x.on !== false ? raw(' checked') : ''}> Disponible</label><button type="button" class="link bad" data-cv-del>Quitar</button></div>`;
       return html`<div class="fld wide cv" data-cv><label for="${id}">${f.label}</label>
-<div class="cv-head"><label>Nombre del grupo<input value="${cv.label}" maxlength="30" data-cv-label placeholder="Color de la piedra"></label><label>Forma<select data-cv-shape><option value="circle"${cv.shape === 'circle' ? raw(' selected') : ''}>Círculos</option><option value="square"${cv.shape === 'square' ? raw(' selected') : ''}>Cuadrados</option></select></label><div class="cv-prev" data-cv-prev aria-hidden="true"></div></div>
+<div class="cv-head"><label>Nombre del grupo<input value="${cv.label}" maxlength="30" data-cv-label placeholder="Color de la piedra"></label><label>Forma<select data-cv-shape><option value="circle"${cv.shape === 'circle' ? raw(' selected') : ''}>Círculos</option><option value="square"${cv.shape === 'square' ? raw(' selected') : ''}>Cuadrados</option></select></label><label class="chk cv-names"><input type="checkbox" data-cv-names${cv.names !== false ? raw(' checked') : ''}> Mostrar el nombre de cada opción en la tienda</label><div class="cv-prev" data-cv-prev aria-hidden="true"></div></div>
 <div class="cv-rows" data-cv-rows>${cv.items.map(row)}</div>
 <template data-cv-tpl>${row({ name: '', hex: '#D9C7B8', on: true })}</template>
-<div class="cv-add"><button type="button" class="btn sm ghost" data-cv-add>+ Agregar opción</button><span class="help">Rápido:</span>${[['Cuarzo rosa', '#F2C6CF'], ['Cuarzo blanco', '#EFECE6'], ['Amatista', '#9A6CB4'], ['Ónix', '#1E1C1C'], ['Perla', '#F1E8DA'], ['Coral', '#E36F59'], ['Turquesa', '#3FB2AE'], ['Jade', '#5E9A73'], ['Citrino', '#E8BE52'], ['Ojo de tigre', '#A4672A']].map(([n, h]) => html`<button type="button" class="cv-chip" data-cv-quick="${n}" data-hex="${h}"><i style="background:${h}"></i>${n}</button>`)}</div>
+<div class="cv-add"><button type="button" class="btn sm ghost" data-cv-add>+ Agregar opción</button><span class="help">Rápido:</span>${[['Cuarzo rosa', '#F2C6CF'], ['Cuarzo blanco', '#EFECE6'], ['Amatista', '#9A6CB4'], ['Ónix', '#1E1C1C'], ['Perla blanca', '#F1E8DA'], ['Perla rosada', '#EBC7C0'], ['Perla negra', '#3A3A40'], ['Coral', '#E36F59'], ['Turquesa', '#3FB2AE'], ['Jade', '#5E9A73'], ['Citrino', '#E8BE52'], ['Ojo de tigre', '#A4672A']].map(([n, h]) => html`<button type="button" class="cv-chip" data-cv-quick="${n}" data-hex="${h}"><i style="background:${h}"></i>${n}</button>`)}</div>
 <textarea id="${id}" name="${f.k}" rows="3" class="mono cv-json" data-cv-json>${readColors(v) ? JSON.stringify(readColors(v)) : ''}</textarea>
-<small class="help">Solo se muestran en la tienda las opciones marcadas como disponibles. Si una pieza no tiene variantes, deja la lista vacía.</small></div>`;
+<small class="help"><b>Mostrar el nombre</b>: para las piedras, déjalo marcado y la clienta verá "Color de la piedra: Amatista". Para perlas de colores u otras opciones donde basta el color, desmárcalo: en la tienda se ve solo el círculo o cuadrado de color, y el nombre queda interno para saber qué eligió en el pedido. Pon tantas opciones como quieras; los botones rápidos solo son atajos y se pueden renombrar. Solo se muestran las opciones marcadas como disponibles; si la pieza no tiene variantes, deja la lista vacía.</small></div>`;
+    }
+    case 'multi': { // varias opciones a la vez (colecciones, categorías, lugares): casillas, sin límite
+      const sel = new Set((Array.isArray(v) ? v : []).map(String));
+      const opts = ctx.refs?.[f.k] || [];
+      return html`<div class="fld wide multi"><span class="lbl">${f.label}</span><div class="mchks" role="group" aria-label="${f.label}">${opts.length ? opts.map(([val, name]) => html`<label class="mchk"><input type="checkbox" name="${f.k}" value="${val}"${sel.has(String(val)) ? raw(' checked') : ''}><span>${name}</span></label>`) : html`<em class="help">Todavía no hay opciones.</em>`}${f.addHref ? html`<a class="mchk add" href="${f.addHref}" target="_blank" rel="noopener">${f.addLabel || '+ Crear'}</a>` : ''}</div>${help}</div>`;
     }
     case 'color':
       return wrap(html`<div class="colorf"><input type="color" value="${/^#[0-9a-f]{6}$/i.test(v || '') ? v : f.def || '#000000'}" data-color-for="${id}" aria-label="${f.label}"><input ${common} value="${v ?? ''}" placeholder="${f.def || 'vacío = color de la marca'}" maxlength="7" pattern="^#[0-9a-fA-F]{6}$"></div>`);
     default:
-      return wrap(html`<input ${common} type="${f.type === 'email' ? 'email' : 'text'}" value="${v ?? ''}" maxlength="${f.max || 300}"${f.type === 'slug' ? raw(' pattern="[a-z0-9\\-]+" data-slug') : ''}${f.ph ? html` placeholder="${f.ph}"` : ''}>`);
+      return wrap(html`<input ${common} type="${f.type === 'email' ? 'email' : 'text'}" value="${v ?? ''}" maxlength="${f.max || 300}"${f.type === 'slug' ? raw(' pattern="[a-z0-9\\-]+" data-slug') : ''}${f.ph ? html` placeholder="${f.ph}"` : ''}${f.suggest ? html` list="dl_${f.k}"` : ''}>${f.suggest ? html`<datalist id="dl_${f.k}">${f.suggest.map((x) => html`<option value="${x}">`)}</datalist>` : ''}`);
   }
 }
 
 export class FormError extends Error {}
 
 export function parseField(f, raw0) {
+  if (f.type === 'multi') return [...new Set([].concat(raw0 ?? []).map((x) => String(x).trim()).filter((x) => /^\d{1,9}$/.test(x)).map(Number))].slice(0, 100);
   const raw1 = Array.isArray(raw0) ? raw0[raw0.length - 1] : raw0;
   const s = raw1 == null ? '' : String(raw1).trim();
   const need = () => { if (f.req && s === '') throw new FormError(`Completa "${f.label}".`); };
@@ -153,6 +159,12 @@ export function parseField(f, raw0) {
       need();
       if (s && !/^(https:\/\/[^\s<>"]+|\/[a-z0-9\-/#?=&]*)$/i.test(s)) throw new FormError(`"${f.label}" debe empezar con / (página de la tienda) o con https://`);
       return s.slice(0, 300);
+    case 'host': { // subdominio (sin https:// ni barras)
+      need();
+      const h = s.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
+      if (h && !/^(?=.{4,120}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(h)) throw new FormError(`"${f.label}" debe ser un dominio como aliada.thfaccesorios.com`);
+      return h;
+    }
     case 'url':
       need();
       if (s && !/^https:\/\/[^\s<>"]+$/.test(s)) throw new FormError(`"${f.label}" debe ser un enlace que empiece con https://`);

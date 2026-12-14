@@ -7,12 +7,12 @@ const KIND = { comision: 'Comisión', ganancia: 'Ganancia', reversa: 'Reversa', 
 const shell = (title, kicker, body) => html`<section class="page-head acct-head pt-head" aria-label="${title}"><div class="wrap"><p class="eyebrow">${kicker}</p><h1>${title}</h1></div></section>
 <section class="wrap acct portal">${body}</section><div style="height:clamp(40px,8vh,90px)"></div>`;
 
-export function portalLogin({ e, msg }) {
-  return shell('Portal de afiliadas', 'Embajadoras y aliadas', html`<div class="acct-card"><h2>Entra a tu portal</h2>${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" role="alert">${e}</p>` : ''}
+export function portalLogin({ e, msg, aliada = false }) {
+  return shell(aliada ? 'Panel de aliadas' : 'Portal de afiliadas', aliada ? 'Tu tienda y tus ganancias' : 'Embajadoras y aliadas', html`<div class="acct-card"><h2>Entra a tu portal</h2>${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" role="alert">${e}</p>` : ''}
 <form method="post" action="/afiliadas/entrar" class="acct-form"><div class="field"><label for="sMail">Correo</label><input id="sMail" name="email" type="email" required autocomplete="username"></div>
 <div class="field"><label for="sPw">Contraseña</label><input id="sPw" name="password" type="password" required autocomplete="current-password"></div><button class="btn btn-solid">Entrar <span class="arr"></span></button></form>
 <p class="small muted">¿Primera vez? Usa el enlace de acceso que te enviamos por WhatsApp. ¿Lo perdiste? Escríbenos.</p></div>
-<div class="acct-card alt"><h2>¿Quieres ser parte?</h2><p>Conoce los programas Embajadoras y Aliadas.</p><p><a class="btn btn-ghost" href="/programas">Ver los programas</a></p></div>`);
+${aliada ? '' : html`<div class="acct-card alt"><h2>¿Quieres ser parte?</h2><p>Conoce los programas Embajadoras y Aliadas.</p><p><a class="btn btn-ghost" href="/programas">Ver los programas</a></p></div>`}`);
 }
 
 export function portalSetPassword({ t, e, name }) {
@@ -39,16 +39,20 @@ export function portalDashboard({ p, S, stats, bal, ledger, orders, link, store,
 ${shell(`Hola, ${p.name.split(' ')[0]}`, isB ? 'Aliada THF' : 'Embajadora THF', html`
 ${readonly ? '' : tabs(p, 'panel', csrf)}
 <div class="pt-kpis">
-  <div><small>Visitas por tu enlace</small><b>${stats.clicks}</b></div><div><small>Pedidos</small><b>${stats.orders}</b></div>
+  <div><small>${isB ? 'Visitas a tu tienda' : 'Visitas por tu enlace'}</small><b>${stats.clicks}</b></div><div><small>Pedidos</small><b>${stats.orders}</b></div>
   <div><small>Ventas pagadas</small><b>${money(stats.sales)}</b></div><div><small>${isB ? 'Ganancias' : 'Comisiones'} disponibles</small><b>${money(bal.available)}</b></div>
 </div>
-<div class="pt-card pt-share"><div class="pt-link"><div>
-  <h2>${isB ? 'Tu tienda y tu enlace' : 'Tu enlace personal'}</h2>
-  ${store ? html`<p class="pt-url"><span class="mono">${store}</span></p><div class="pt-actions"><a class="pt-btn solid" href="${store}" target="_blank" rel="noopener">${ICON.ext}<span>Ver mi tienda</span></a><button type="button" class="pt-btn" data-copy="${store}" data-copy-ok="Enlace de tu tienda copiado">${ICON.copy}<span>Copiar enlace de la tienda</span></button></div>` : ''}
+<div class="pt-card pt-share"><div class="pt-link">${isB ? html`<div>
+  <h2>Tu tienda</h2>
+  ${store ? html`<p class="pt-url"><span class="mono">${store}</span></p><div class="pt-actions"><a class="pt-btn solid" href="${store}" target="_blank" rel="noopener">${ICON.ext}<span>Ver mi tienda</span></a><button type="button" class="pt-btn" data-copy="${store}" data-copy-ok="Enlace de tu tienda copiado">${ICON.copy}<span>Copiar enlace</span></button><button type="button" class="pt-btn" data-share="${store}">${ICON.share}<span>Compartir</span></button>${readonly ? '' : html`<a class="pt-btn" href="/afiliadas/qr.svg" download="qr-tienda-${p.slug}.svg">${ICON.qr}<span>Descargar QR</span></a>`}</div>
+  <p class="small muted">Comparte este enlace o el QR con tus clientas. Cada pedido que hagan en tu tienda queda registrado como tuyo.</p>`
+  : html`<p class="muted">Tu tienda todavía no tiene dirección. ${S['brand.name']} te la activa desde su panel.</p>`}</div>
+  ${store ? html`<div class="pt-qr" aria-label="Código QR de tu tienda">${raw(qr)}</div>` : ''}` : html`<div>
+  <h2>Tu enlace personal</h2>
   <p class="pt-url"><span class="mono">${link}</span></p>
-  <div class="pt-actions"><button type="button" class="pt-btn${store ? '' : ' solid'}" data-copy="${link}" data-copy-ok="Enlace copiado">${ICON.copy}<span>Copiar enlace</span></button><button type="button" class="pt-btn" data-share="${link}">${ICON.share}<span>Compartir</span></button>${readonly ? '' : html`<a class="pt-btn" href="/afiliadas/qr.svg" download="qr-${p.code}.svg">${ICON.qr}<span>Descargar QR</span></a>`}</div>
-  <p class="small muted">Tu código es <b class="mono">${p.code}</b>. Cada compra que llegue por tu enlace${store ? ' o tu tienda' : ''} queda registrada como tuya durante ${S['programs.attribution_days']} días.</p></div>
-  <div class="pt-qr" aria-label="Código QR de tu enlace">${raw(qr)}</div></div>
+  <div class="pt-actions"><button type="button" class="pt-btn solid" data-copy="${link}" data-copy-ok="Enlace copiado">${ICON.copy}<span>Copiar enlace</span></button><button type="button" class="pt-btn" data-share="${link}">${ICON.share}<span>Compartir</span></button>${readonly ? '' : html`<a class="pt-btn" href="/afiliadas/qr.svg" download="qr-${p.code}.svg">${ICON.qr}<span>Descargar QR</span></a>`}</div>
+  <p class="small muted">Tu código es <b class="mono">${p.code}</b>. Cada compra que llegue por tu enlace queda registrada como tuya durante ${S['programs.attribution_days']} días.</p></div>
+  <div class="pt-qr" aria-label="Código QR de tu enlace">${raw(qr)}</div>`}</div>
   <p class="pt-note">Nunca recibes pagos de clientas: todas pagan directo a ${S['brand.name']}.</p>
 </div>
 <div class="pt-card"><h2>Tu saldo</h2>
@@ -57,7 +61,7 @@ ${readonly ? '' : tabs(p, 'panel', csrf)}
   ${ledger.length ? html`<div class="tbl-x"><table class="pt-tbl"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th>Monto</th></tr></thead><tbody>${ledger.map((l) => html`<tr><td>${fmtDate(l.created_at)}</td><td>${KIND[l.kind]}</td><td>${l.note}${l.ref ? html` · ${l.ref}` : ''}</td><td class="${l.amount_cents < 0 ? 'neg' : ''}">${money(l.amount_cents)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">Aún no hay movimientos.</p>`}
 </div>
 <div class="pt-card"><h2>Pedidos que llegaron por ti</h2>
-  ${orders.length ? html`<div class="tbl-x"><table class="pt-tbl"><thead><tr><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Venta</th><th>${isB ? 'Ganancia' : 'Comisión'}</th></tr></thead><tbody>${orders.map((o) => html`<tr><td class="mono">${o.code}</td><td>${fmtDate(o.created_at)}</td><td>${STATUS_PUBLIC[o.status] || o.status}</td><td>${money(o.subtotal_cents - o.discount_cents)}</td><td>${o.earned != null ? money(o.earned) : html`<small class="muted">al pagarse</small>`}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">Cuando alguien compre con tu enlace o tu código, aparecerá aquí.</p>`}
+  ${orders.length ? html`<div class="tbl-x"><table class="pt-tbl"><thead><tr><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Venta</th><th>${isB ? 'Ganancia' : 'Comisión'}</th></tr></thead><tbody>${orders.map((o) => html`<tr><td class="mono">${o.code}</td><td>${fmtDate(o.created_at)}</td><td>${STATUS_PUBLIC[o.status] || o.status}</td><td>${money(o.subtotal_cents - o.discount_cents)}</td><td>${o.earned != null ? money(o.earned) : html`<small class="muted">al pagarse</small>`}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">${isB ? 'Cuando alguien compre en tu tienda, aparecerá aquí.' : 'Cuando alguien compre con tu enlace o tu código, aparecerá aquí.'}</p>`}
 </div>`)}`;
 }
 

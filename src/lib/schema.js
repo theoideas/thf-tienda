@@ -145,6 +145,32 @@ export const MIGRATIONS = [
 "sql": [
 "ALTER TABLE products ADD COLUMN colors TEXT NOT NULL DEFAULT ''"
 ]
+},
+{
+"version": 5,
+"name": "005_pertenencia_multiple",
+"sql": [
+"CREATE TABLE product_collections ( product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE, sort INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, collection_id) )",
+"CREATE INDEX idx_product_collections_col ON product_collections(collection_id)",
+"CREATE TABLE product_categories ( product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE, sort INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, category_id) )",
+"CREATE INDEX idx_product_categories_cat ON product_categories(category_id)",
+"CREATE TABLE product_places ( product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE, place_id INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE, sort INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, place_id) )",
+"CREATE INDEX idx_product_places_place ON product_places(place_id)",
+"ALTER TABLE products ADD COLUMN in_bitacora INTEGER NOT NULL DEFAULT 1",
+"ALTER TABLE products ADD COLUMN tag_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE products ADD COLUMN tag_bg TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE products ADD COLUMN tag_fg TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN meta_items TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN cta_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN link_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN link_url TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN collage_media_1 INTEGER",
+"ALTER TABLE collections ADD COLUMN collage_media_2 INTEGER",
+"ALTER TABLE collections ADD COLUMN collage_media_3 INTEGER",
+"ALTER TABLE collections ADD COLUMN collage_media_4 INTEGER",
+"CREATE TABLE site_content ( key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL )"
+]
 }
 ];
 export const SCHEMA_PG = [
@@ -294,6 +320,32 @@ export const MIGRATIONS_PG = [
 "sql": [
 "ALTER TABLE products ADD COLUMN colors TEXT NOT NULL DEFAULT ''"
 ]
+},
+{
+"version": 5,
+"name": "005_pertenencia_multiple",
+"sql": [
+"CREATE TABLE product_collections ( product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE, collection_id BIGINT NOT NULL REFERENCES collections(id) ON DELETE CASCADE, sort BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (product_id, collection_id) )",
+"CREATE INDEX idx_product_collections_col ON product_collections(collection_id)",
+"CREATE TABLE product_categories ( product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE, category_id BIGINT NOT NULL REFERENCES categories(id) ON DELETE CASCADE, sort BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (product_id, category_id) )",
+"CREATE INDEX idx_product_categories_cat ON product_categories(category_id)",
+"CREATE TABLE product_places ( product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE, place_id BIGINT NOT NULL REFERENCES places(id) ON DELETE CASCADE, sort BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (product_id, place_id) )",
+"CREATE INDEX idx_product_places_place ON product_places(place_id)",
+"ALTER TABLE products ADD COLUMN in_bitacora BIGINT NOT NULL DEFAULT 1",
+"ALTER TABLE products ADD COLUMN tag_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE products ADD COLUMN tag_bg TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE products ADD COLUMN tag_fg TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN meta_items TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN cta_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN link_text TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN link_url TEXT NOT NULL DEFAULT ''",
+"ALTER TABLE collections ADD COLUMN collage_media_1 BIGINT",
+"ALTER TABLE collections ADD COLUMN collage_media_2 BIGINT",
+"ALTER TABLE collections ADD COLUMN collage_media_3 BIGINT",
+"ALTER TABLE collections ADD COLUMN collage_media_4 BIGINT",
+"CREATE TABLE site_content ( key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL )"
+]
 }
 ];
-export const LATEST = 4;
+export const LATEST = 5;
