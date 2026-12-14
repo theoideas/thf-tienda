@@ -4,6 +4,7 @@ import { createSchema } from './migrate.js';
 import { backfill } from './membership.js';
 import { recomputeProductCost, unitCostMc } from './costs.js';
 import { SEED as S } from './seed-data.js';
+import { digitalSeoDesc, fitTitle, productSeoDesc, productSeoTitle } from './seo.js';
 
 const CARE = 'Guárdala por separado en su bolsita. Evita perfumes, cremas, agua salada y cloro. Límpiala con un paño suave y seco. Las piedras y perlas naturales varían de una pieza a otra.';
 const CARE_KIDS = 'Contiene piezas pequeñas: úsala con supervisión de un adulto y guárdala fuera del alcance de niños menores de 3 años. Quítala para dormir, bañarse o nadar.';
@@ -146,6 +147,7 @@ export async function install(db) {
   await seedV3(db);
   await seedV4(db);
   await seedV5(db);
+  await seedV6(db);
 }
 
 // ---------------------------------------------------------------- versión 2 (idempotente: solo agrega lo que falta)
@@ -231,6 +233,53 @@ async function seedV5(db) {
   await db.run("UPDATE collections SET note=? WHERE slug='candy-girl' AND note=''", ['Para las más pequeñas: contienen piezas pequeñas. Recomendamos usarlas con supervisión de un adulto y guardarlas fuera del alcance de niños menores de 3 años.']);
 }
 
-export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4, 5: seedV5 };
+// Versión 6: títulos ≤60 y descripciones ≤156 caracteres en piezas, guías, colecciones y páginas fijas.
+// Lo que ya cumple no se toca; lo vacío se genera con las mismas reglas que usa el sitio.
+async function seedV6(db) {
+  const t = nowIso();
+  const stmts = [];
+  for (const p of await db.all('SELECT id, name, type, detail, story, seo_title, seo_desc FROM products')) {
+    const st = String(p.seo_title || '').trim(), sd = String(p.seo_desc || '').trim();
+    if (st && sd) continue;
+    stmts.push(['UPDATE products SET seo_title=?, seo_desc=?, updated_at=? WHERE id=?',
+      [st || productSeoTitle(p), sd || productSeoDesc(p), t, p.id]]);
+  }
+  for (const d of await db.all('SELECT id, title, subtitle, description, seo_title, seo_desc FROM digital_products')) {
+    const st = String(d.seo_title || '').trim(), sd = String(d.seo_desc || '').trim();
+    if (st && sd) continue;
+    stmts.push(['UPDATE digital_products SET seo_title=?, seo_desc=?, updated_at=? WHERE id=?',
+      [st || fitTitle(`${d.title} · Guías THF`), sd || digitalSeoDesc(d), t, d.id]]);
+  }
+  const COLS = {
+    'alisios-de-margarita': { seo_title: 'Alisios de Margarita · Joyería artesanal THF', seo_desc: 'Collares y pulseras con baño de oro 18k, piedras naturales y perlas, inspirados en Macanao, Juangriego, Pampatar y el sur de Margarita.' },
+    'venezuela-sigue-latiendo': { seo_title: 'Venezuela sigue latiendo · Joyería THF con el mapa' },
+    'linea-religiosa': { seo_title: 'Línea religiosa THF · Medallas y cruces bañadas en oro' },
+  };
+  for (const c of await db.all('SELECT slug, seo_title, seo_desc FROM collections')) {
+    const fix = COLS[c.slug];
+    if (!fix) continue;
+    const st = String(c.seo_title || ''), sd = String(c.seo_desc || '');
+    const nt = fix.seo_title && st.length > 60 ? fix.seo_title : st;
+    const nd = fix.seo_desc && sd.length > 156 ? fix.seo_desc : sd;
+    if (nt !== st || nd !== sd) stmts.push(['UPDATE collections SET seo_title=?, seo_desc=?, updated_at=? WHERE slug=?', [nt, nd, t, c.slug]]);
+  }
+  const PAGES = {
+    home: { seo_desc: 'Joyería hecha a mano en Margarita con baño de oro 18k, piedras naturales y perlas. Delivery en Porlamar, Pampatar y Juangriego, y envíos a toda Venezuela.' },
+    catalogo: { seo_desc: 'Collares, pulseras, sets y cajas con baño de oro 18k, hechos a mano en Margarita. Precios en USD al detal y al mayor, con envíos a toda Venezuela.' },
+    programas: { seo_desc: 'Genera ingresos vendiendo joyería artesanal de Margarita: comparte tu enlace como embajadora o abre tu tienda como emprendedora, sin inventario.' },
+    'joyeria-personalizada': { seo_title: 'Joyería personalizada en Margarita para marcas y personas' },
+  };
+  for (const pg of await db.all('SELECT slug, seo_title, seo_desc FROM pages')) {
+    const fix = PAGES[pg.slug];
+    if (!fix) continue;
+    const st = String(pg.seo_title || ''), sd = String(pg.seo_desc || '');
+    const nt = fix.seo_title && st.length > 60 ? fix.seo_title : st;
+    const nd = fix.seo_desc && sd.length > 156 ? fix.seo_desc : sd;
+    if (nt !== st || nd !== sd) stmts.push(['UPDATE pages SET seo_title=?, seo_desc=?, updated_at=? WHERE slug=?', [nt, nd, t, pg.slug]]);
+  }
+  if (stmts.length) await db.batch(stmts);
+}
+
+export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4, 5: seedV5, 6: seedV6 };
 // Para las instalaciones que ya existían: carga en el almacenamiento privado los PDF incluidos en /files
 export { fillSettings };

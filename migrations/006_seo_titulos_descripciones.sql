@@ -1,0 +1,3 @@
+-- THF · versión 6: títulos ≤60 y descripciones ≤156 caracteres.
+-- Migración de datos, sin DDL: la aplica seedV6 en src/lib/seed.js
+-- (genera los seo_title/seo_desc vacíos de piezas y guías, y acorta los textos guardados de colecciones y páginas).

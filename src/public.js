@@ -20,6 +20,7 @@ export async function render(c, { page, slug = null, title, desc, crumbs, jsonld
   const S = await db.settings();
   const cat = await catalog(db);
   const meta = await seo.pageMeta(db, slug, title, desc);
+  meta.title = seo.fitTitle(meta.title); meta.desc = seo.fitDesc(meta.desc);
   const pays = await payMethods(db);
   const blocks = [seo.orgLd(base, S, pays)];
   if (page === 'home') blocks.push(seo.websiteLd(base, S));
@@ -117,8 +118,8 @@ export async function productPage(c, slug) {
   if (p.collection) crumbs.push([p.collectionName, `/coleccion/${p.collection}`]);
   crumbs.push([p.name, p.url]);
   return render(c, {
-    page: 'pieza', title: p.seoTitle || `${p.name} · ${p.type} con baño de oro 18k · THF Margarita`,
-    desc: p.seoDesc || `${p.detail}. ${String(p.story).slice(0, 90)} Hecha a mano en Margarita, envíos a toda Venezuela.`.trim(),
+    page: 'pieza', title: p.seoTitle || seo.productSeoTitle(p),
+    desc: p.seoDesc || seo.productSeoDesc(p),
     crumbs, jsonld: [seo.productLd(c.base, p, await zones(c.db), S)], og: p.img.main,
     body: V.productView({ S, p, looks, same, more }),
     products: [p, ...same, ...more, ...looks.flatMap((l) => l.items.map((i) => i.product))], looks,
@@ -202,7 +203,7 @@ export async function digitalPage(c, slug) {
     numberOfPages: d.pages || undefined,
     offers: { '@type': 'Offer', price: (d.price / 100).toFixed(2), priceCurrency: 'USD', availability: d.hasFile ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder', url: c.base + d.url } };
   return render(c, {
-    page: 'digital', title: d.seoTitle || `${d.title} · Guías THF`, desc: d.seoDesc || d.subtitle,
+    page: 'digital', title: d.seoTitle || `${d.title} · Guías THF`, desc: d.seoDesc || seo.digitalSeoDesc(d),
     crumbs: [['Inicio', '/'], ['Guías y ebooks', '/guias'], [d.title, d.url]], jsonld: [ld], og: d.cover,
     body: V.digitalView({ d, S: await c.db.settings(), others: items.filter((i) => i.slug !== slug).slice(0, 3) }),
     extra: { digital: [{ id: d.id, slug: d.slug, title: d.title, price: d.price, format: d.format, cover: d.cover, hasFile: d.hasFile }] },

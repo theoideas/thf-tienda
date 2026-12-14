@@ -171,6 +171,11 @@ export const MIGRATIONS = [
 "ALTER TABLE collections ADD COLUMN collage_media_4 INTEGER",
 "CREATE TABLE site_content ( key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL )"
 ]
+},
+{
+"version": 6,
+"name": "006_seo_titulos_descripciones",
+"sql": []
 }
 ];
 export const SCHEMA_PG = [
@@ -346,6 +351,11 @@ export const MIGRATIONS_PG = [
 "ALTER TABLE collections ADD COLUMN collage_media_4 BIGINT",
 "CREATE TABLE site_content ( key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL )"
 ]
+},
+{
+"version": 6,
+"name": "006_seo_titulos_descripciones",
+"sql": []
 }
 ];
-export const LATEST = 5;
+export const LATEST = 6;

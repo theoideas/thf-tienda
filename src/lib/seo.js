@@ -12,6 +12,56 @@ export async function pageMeta(db, slug, title, desc) {
   return { title: r?.seo_title || title, desc: r?.seo_desc || desc };
 }
 
+// --- Límites de visualización en Google: título ≤60 y descripción ≤156 caracteres ---
+const cleanText = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const endStop = (t) => (/[.!?…]$/.test(t) ? t : `${t}.`);
+const uptoWords = (t, max) => {
+  if (t.length <= max) return t;
+  const s = t.slice(0, max);
+  const i = s.lastIndexOf(' ');
+  return s.slice(0, i > max * 0.45 ? i : max);
+};
+export const fitTitle = (t, max = 60) => {
+  const s = cleanText(t);
+  return s.length <= max ? s : uptoWords(s, max).replace(/[\s·:|,.;-]+$/, '');
+};
+export const fitDesc = (t, max = 156) => {
+  const s = cleanText(t);
+  return s.length <= max ? s : uptoWords(s, max).replace(/[\s.,;:!?·-]+$/, '');
+};
+// Arma una descripción con frases completas (pista + historia) y un cierre corto si hace falta
+// para llegar a un mínimo legible (≈130); si aún falta contenido, recorta por palabras con …
+export function composeMetaDesc(lead, body, tails = [], max = 156) {
+  const chosen = [];
+  let n = 0;
+  const add = (sent) => {
+    const len = (n ? 1 : 0) + sent.length;
+    if (n + len > max) return false;
+    chosen.push(sent); n += len; return true;
+  };
+  const head = cleanText(lead);
+  if (head) add(endStop(head));
+  const parts = cleanText(body).match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [];
+  let i = 0;
+  for (; i < parts.length; i++) if (!add(endStop(parts[i].trim()))) break;
+  const tail = tails.map((t) => endStop(cleanText(t))).filter((t) => t && n + 1 + t.length <= max)
+    .sort((a, b) => b.length - a.length)[0];
+  if (tail && n + 1 + tail.length >= 130) chosen.push(tail);
+  else if (n < 120 && i < parts.length) {
+    const room = max - n - 2;
+    if (room > 30) chosen.push(`${uptoWords(parts.slice(i).join(' '), room).replace(/[\s.,;:!?]+$/, '')}…`);
+  }
+  return chosen.join(' ');
+}
+export function productSeoTitle(p) {
+  const join = (...parts) => parts.map(cleanText).filter(Boolean).join(' · ');
+  const cands = [join(p.name, p.type, 'THF Margarita'), join(p.name, 'THF Margarita'), join(p.name, p.type), cleanText(p.name)];
+  return fitTitle(cands.find((t) => t.length <= 60) || cands[cands.length - 1] || '');
+}
+export const productSeoDesc = (p) => composeMetaDesc(p.detail, p.story,
+  ['Hecha a mano en Margarita y con envíos a toda Venezuela.', 'Hecha a mano en Margarita.']);
+export const digitalSeoDesc = (d) => composeMetaDesc(d.subtitle, d.description);
+
 // Lista de un textarea (una por línea)
 export const lines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
