@@ -13,3 +13,5 @@ dev/.data/
 *.sqlite
 *.dump
 *.crt
+sitemap_out/
+sitemap_seo.py
