@@ -2,13 +2,15 @@
 
 El sitio, la tienda, el panel de administración, la pantalla de pago, las cuentas de clientas, el portal de embajadoras y aliadas y la analítica están en **un solo proyecto**. El mismo código corre en dos plataformas:
 
-| | **A. Vercel + Supabase** (la elegida) | **B. Cloudflare** (alternativa gratis) |
+| | **A. Cloudflare** (la elegida) | **B. Vercel + Supabase** (alternativa de pago) |
 |---|---|---|
-| Servidor | Vercel Functions (Node.js) | Cloudflare Workers |
-| Base de datos | Supabase PostgreSQL | Cloudflare D1 (SQLite) |
-| Fotos, guías, capturas de pago | Supabase Storage (bucket privado) | Workers KV (o R2) |
-| Archivos fijos (CSS, JS, fotos iniciales) | Vercel (carpeta `public`) | Workers Static Assets |
-| Costo para una tienda que vende | Vercel Pro US$20/mes + Supabase Pro US$25/mes (ver "Costos") | US$0 |
+| Servidor | Cloudflare Workers | Vercel Functions (Node.js) |
+| Base de datos | Cloudflare D1 (SQLite) | Supabase PostgreSQL |
+| Fotos, guías, capturas de pago | Workers KV (o R2) | Supabase Storage (bucket privado) |
+| Archivos fijos (CSS, JS, fotos iniciales) | Workers Static Assets | Vercel (carpeta `public`) |
+| Costo para una tienda que vende | US$0 en el plan gratis (ver "Costos") | Vercel Pro US$20/mes + Supabase Pro US$25/mes |
+
+La elegida es **Cloudflare en su plan gratis**: el código ya está pensado para sus límites (por ejemplo, las contraseñas PBKDF2 con iteraciones moderadas en `src/lib/security.js`, porque el plan gratis da ~10 ms de CPU por solicitud). Si algún día esos límites se quedan cortos, la salida barata es Workers Paid (US$5/mes), no cambiar de código.
 
 Las dos se instalan igual (`/setup`) y se actualizan solas: al publicar una versión nueva, la base se pone al día en la primera visita.
 
@@ -36,13 +38,13 @@ Las dos se instalan igual (`/setup`) y se actualizan solas: al publicar una vers
 
 ---
 
-## A. Publicar en Vercel + Supabase
+## Publicar en Vercel + Supabase (alternativa de pago)
 
 Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [GitHub](https://github.com), una de [Vercel](https://vercel.com) y una de [Supabase](https://supabase.com).
 
 ### 1. Supabase (base de datos y archivos)
 
-1. **New project**. Elige **West US (Oregon)** y pon la función de Vercel en `pdx1`, para que el servidor y la base queden en la misma región. Guarda la contraseña de la base en tu gestor de contraseñas.
+1. **New project**. Elige **US East (N. Virginia, `us-east-1`)** y pon la función de Vercel en `iad1`, para que el servidor y la base queden en la misma región. Guarda la contraseña de la base en tu gestor de contraseñas.
    - Si ya creaste el proyecto en otra región, cambia `regions` en `vercel.json` a la región de Vercel más cercana (por ejemplo, `iad1` para East US) para evitar que cada consulta cruce el país.
 2. **Project Settings → Database → Connection string → Transaction pooler** (puerto 6543). Copia esa dirección y cambia `[YOUR-PASSWORD]` por la contraseña. Esa es tu `DATABASE_URL`.
 3. Opcional, recomendado: en la misma página descarga el **certificado SSL** y pega su contenido en `DATABASE_CA` (así la conexión, además de cifrada, verifica el servidor).
@@ -74,7 +76,7 @@ Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [G
 | `META_CAPI_TOKEN` | No | Compras enviadas a Meta (Conversions API) desde el servidor (el ID del píxel va en Sitio → Integraciones) |
 
 4. **Deploy**. Te da una dirección `https://thf-xxxx.vercel.app`.
-5. Región de la función: queda en `pdx1` (Portland), junto a Supabase en West US (Oregon). Debe coincidir con la región del proyecto de Supabase: está en `regions` de `vercel.json`.
+5. Región de la función: queda en `iad1` (N. Virginia), junto a Supabase en `us-east-1`. Debe coincidir con la región del proyecto de Supabase: está en `regions` de `vercel.json`.
 
 ### 3. Primera instalación
 
@@ -86,7 +88,7 @@ Abre `https://TU-DIRECCION/setup`, escribe el `SETUP_TOKEN`, tu nombre, correo y
 
 ---
 
-## B. Publicar en Cloudflare (gratis)
+## Publicar en Cloudflare (gratis, la elegida)
 
 Con [Node.js 22](https://nodejs.org) y una cuenta gratis de [Cloudflare](https://dash.cloudflare.com/sign-up):
 
@@ -100,7 +102,7 @@ npx wrangler secret put SETUP_TOKEN        # 16+ caracteres, para /setup
 npx wrangler deploy
 ```
 
-Las variables opcionales de la tabla de arriba (Resend, Telegram, webhook, verificación, Turnstile) se cargan igual, con `npx wrangler secret put NOMBRE`. Luego abre `/setup` como en A.3.
+Las variables opcionales de la tabla de arriba (Resend, Telegram, webhook, verificación, Turnstile) se cargan igual, con `npx wrangler secret put NOMBRE`. Luego abre `/setup` como en el paso 3 de la sección de Vercel (la instalación es igual en las dos).
 
 **Dominio en Cloudflare**: agrega el dominio (plan Free), cambia los nameservers donde lo compraste, y en Workers → `thf` → **Dominios y rutas** agrega `tudominio.com`. Pon `SITE_URL` en `wrangler.toml` y vuelve a publicar.
 
@@ -161,7 +163,7 @@ Cualquiera de ellos se conecta con un adaptador pequeño que traduzca su respues
 |---|---|---|
 | Vercel | Plan Hobby: **no permite uso comercial** | Pro, US$20 al mes, desde que la tienda venda |
 | Supabase | 500 MB de base, 1 GB de archivos; **se pausa tras 1 semana sin visitas** | Pro, US$25 al mes: sin pausas, copias diarias |
-| Cloudflare (opción B) | Todo lo que usa la tienda | Nunca, salvo mucho tráfico |
+| Cloudflare (opción A, la elegida) | Workers: 100.000 solicitudes/día, 10 ms de CPU por solicitud y 128 MB de memoria; D1: 5 GB y 5 millones de filas leídas/día; KV: 1 GB de archivos y 1.000 escrituras/día | Si topas la CPU: Workers Paid, US$5/mes (mismo código). Si el KV se llena de capturas y videos: R2, 10 GB gratis (pide registrar una tarjeta, sin costo dentro del cupo) |
 | Resend | 3.000 correos al mes | Si envías más |
 | Dominio | — | El que ya tienen |
 
@@ -227,12 +229,12 @@ Usuarios de la demo: panel `ana@thf.test` / `una-clave-muy-larga-1`; afiliadas `
 | Pieza | Qué es | Para qué la usamos |
 |---|---|---|
 | **JavaScript (módulos ES)** sin framework | El lenguaje de toda la tienda, en el servidor y en el navegador | Un solo código que corre en Vercel y en Cloudflare, sin dependencias que actualizar. Las páginas se arman en el servidor (rápidas y legibles para Google y las IA). |
-| **Vercel Functions** (Node.js 22) | Servidor que ejecuta la tienda | Atiende cada visita, calcula precios, crea pedidos y sirve el panel. `api/index.js` conecta la tienda con Supabase. |
+| **Vercel Functions** (Node.js 22) | Servidor en la alternativa Vercel + Supabase | Atiende cada visita, calcula precios, crea pedidos y sirve el panel. `api/index.js` conecta la tienda con Supabase. |
 | **Supabase PostgreSQL** | Base de datos | Piezas, pedidos, clientas, afiliadas, libro de comisiones, costos, ajustes con historial y analítica. Con RLS activado como segunda barrera. |
 | **Supabase Storage** (bucket privado) | Archivos | Fotos y videos que subes, guías en PDF y capturas de pago. Las capturas y los PDF solo salen con permiso o con enlace que vence. |
 | **`pg`** (paquete de Node) | Conector a PostgreSQL | Conexión cifrada y con reintentos al *pooler* de Supabase. |
 | **`@vercel/functions`** | Utilidad de Vercel | Deja terminar tareas en segundo plano (actualizar la tasa, enviar avisos) sin demorar a la clienta. |
-| **Cloudflare Workers, D1 y KV** | Plataforma alternativa | La misma tienda gratis, si algún día conviene volver. |
+| **Cloudflare Workers, D1 y KV** | Plataforma principal (plan gratis) | La misma tienda en el borde, con D1 para la base y KV (o R2) para los archivos. Sus límites gratuitos (10 ms de CPU, KV de 1 GB) ya están contemplados en el código. |
 | **Adaptador D1 ↔ PostgreSQL** (`src/lib/pg.js`) | Traductor propio | El código escribe una sola vez las consultas y funciona en las dos bases. |
 | **Migraciones** (`migrations/`, `src/lib/migrate.js`) | Cambios de la base por versión | Al publicar una versión nueva, la base se actualiza sola y sin perder datos. |
 | **Web Crypto** (incluido en Node y Workers) | Criptografía | Contraseñas (PBKDF2 + pimienta), sesiones, códigos de 2 pasos (TOTP), enlaces firmados (HMAC) y huellas de capturas (SHA-256). |

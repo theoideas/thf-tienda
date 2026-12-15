@@ -1,7 +1,7 @@
 # THF · Cloudflare Workers (plan gratuito). Guía completa en README.md
 name = "thf"
 main = "src/index.js"
-compatibility_date = "2025-09-01"
+compatibility_date = "2026-06-01"
 workers_dev = true
 
 # Sitio, tienda, API y panel en un solo Worker. Los archivos de /public (CSS, JS, fotos iniciales) se sirven gratis.
@@ -19,6 +19,8 @@ database_name = "thf-db"
 database_id = "PEGA-AQUI-EL-ID-DE-TU-BASE-D1"
 
 # Fotos, videos y ebooks que subes desde el panel (Workers KV, gratis y sin tarjeta).
+# Ojo, plan gratis: KV guarda 1 GB en total y acepta 1.000 escrituras/día; si las capturas
+# y los videos llenan el cupo, activa R2 abajo (10 GB gratis, pide registrar una tarjeta).
 # Crea el espacio con:  npx wrangler kv namespace create FILES   y pega aquí el id.
 [[kv_namespaces]]
 binding = "FILES"
