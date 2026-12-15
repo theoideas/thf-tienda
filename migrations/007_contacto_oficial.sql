@@ -1,0 +1,4 @@
+-- THF · versión 7: datos de contacto oficiales.
+-- Migración de datos, sin DDL: la aplica seedV7 en src/lib/seed.js
+-- (Instagram @thfaccesorios y correo info@thfaccesorios.com en el footer y el SEO,
+--  solo si todavía están los valores viejos @thfjoyeria / thfjoyeria@gmail.com).

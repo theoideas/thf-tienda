@@ -138,7 +138,7 @@ def page(body, cls="", foot="THF · Isla de Margarita"):
 def closing(title, text, tone="dark"):
     return page(f"""{COMPASS.replace('#B8912F', '#E2C47A')}<p class="k">THF · Hecho a mano en Margarita</p><h2>{title}</h2>{text}
 <div class="rule" style="background:#E2C47A"></div>
-<p class="small">Pide por el WhatsApp oficial de THF que aparece en la web y en nuestro Instagram <b>@thfjoyeria</b>. Solo THF cobra tus pedidos: nunca pagues a otra persona.</p>
+<p class="small">Pide por el WhatsApp oficial de THF que aparece en la web y en nuestro Instagram <b>@thfaccesorios</b>. Solo THF cobra tus pedidos: nunca pagues a otra persona.</p>
 {LOGO}""", tone, foot="THF · Accesorios")
 
 

@@ -148,6 +148,7 @@ export async function install(db) {
   await seedV4(db);
   await seedV5(db);
   await seedV6(db);
+  await seedV7(db);
 }
 
 // ---------------------------------------------------------------- versión 2 (idempotente: solo agrega lo que falta)
@@ -280,6 +281,17 @@ async function seedV6(db) {
   if (stmts.length) await db.batch(stmts);
 }
 
-export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4, 5: seedV5, 6: seedV6 };
+// Versión 7: datos de contacto oficiales. El Instagram de la casa es @thfaccesorios y el correo info@thfaccesorios.com
+// (se ven en el pie de página y en el SEO). Solo se corrigen los valores viejos de fábrica; si en el panel
+// ya se cambió alguno a mano, no se toca.
+async function seedV7(db) {
+  await fillSettings(db);
+  const ig = String((await db.setting('contact.instagram')) || '').trim().toLowerCase();
+  if (ig === '@thfjoyeria' || ig === 'thfjoyeria') await db.setSetting('contact.instagram', '@thfaccesorios', null, 'Datos de contacto oficiales (versión 7)');
+  const em = String((await db.setting('contact.email')) || '').trim().toLowerCase();
+  if (em === 'thfjoyeria@gmail.com') await db.setSetting('contact.email', 'info@thfaccesorios.com', null, 'Datos de contacto oficiales (versión 7)');
+}
+
+export const DATA_MIGRATIONS = { 2: seedV2, 3: seedV3, 4: seedV4, 5: seedV5, 6: seedV6, 7: seedV7 };
 // Para las instalaciones que ya existían: carga en el almacenamiento privado los PDF incluidos en /files
 export { fillSettings };

@@ -80,7 +80,7 @@ const GROUPS = [
   ]],
   ['contacto', 'Contacto', [
     { k: 'contact.whatsapp_display', label: 'WhatsApp tal como se muestra', ro: true, help: 'Se cambia con el botón "Cambiar WhatsApp oficial".' },
-    { k: 'contact.instagram', label: 'Instagram', ph: '@thfjoyeria', max: 60 }, { k: 'contact.email', label: 'Correo', type: 'email' },
+    { k: 'contact.instagram', label: 'Instagram', ph: '@thfaccesorios', max: 60 }, { k: 'contact.email', label: 'Correo', type: 'email', ph: 'info@thfaccesorios.com' },
   ]],
   ['pedidos', 'Pedidos', [
     { k: 'orders.wholesale_min_pieces', label: 'Piezas sueltas para precio al mayor', type: 'int', min: 1, maxv: 500, req: true },

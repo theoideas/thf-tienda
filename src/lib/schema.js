@@ -176,6 +176,11 @@ export const MIGRATIONS = [
 "version": 6,
 "name": "006_seo_titulos_descripciones",
 "sql": []
+},
+{
+"version": 7,
+"name": "007_contacto_oficial",
+"sql": []
 }
 ];
 export const SCHEMA_PG = [
@@ -356,6 +361,11 @@ export const MIGRATIONS_PG = [
 "version": 6,
 "name": "006_seo_titulos_descripciones",
 "sql": []
+},
+{
+"version": 7,
+"name": "007_contacto_oficial",
+"sql": []
 }
 ];
-export const LATEST = 6;
+export const LATEST = 7;
