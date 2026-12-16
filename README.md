@@ -43,7 +43,7 @@ Las dos se instalan igual (`/setup`) y se actualizan solas: al publicar una vers
 
 ## Publicar en Vercel + Supabase (alternativa de pago)
 
-Necesitas una computadora con [Node.js 22](https://nodejs.org), una cuenta de [GitHub](https://github.com), una de [Vercel](https://vercel.com) y una de [Supabase](https://supabase.com).
+Necesitas una computadora con [Node.js 24](https://nodejs.org), una cuenta de [GitHub](https://github.com), una de [Vercel](https://vercel.com) y una de [Supabase](https://supabase.com).
 
 ### 1. Supabase (base de datos y archivos)
 
@@ -93,7 +93,7 @@ Abre `https://TU-DIRECCION/setup`, escribe el `SETUP_TOKEN`, tu nombre, correo y
 
 ## Publicar en Cloudflare (gratis, la elegida)
 
-Con [Node.js 22](https://nodejs.org) y una cuenta gratis de [Cloudflare](https://dash.cloudflare.com/sign-up):
+Con [Node.js 24](https://nodejs.org) y una cuenta gratis de [Cloudflare](https://dash.cloudflare.com/sign-up):
 
 ```bash
 npm install
@@ -232,7 +232,7 @@ Usuarios de la demo: panel `ana@thf.test` / `una-clave-muy-larga-1`; afiliadas `
 | Pieza | Qué es | Para qué la usamos |
 |---|---|---|
 | **JavaScript (módulos ES)** sin framework | El lenguaje de toda la tienda, en el servidor y en el navegador | Un solo código que corre en Vercel y en Cloudflare, sin dependencias que actualizar. Las páginas se arman en el servidor (rápidas y legibles para Google y las IA). |
-| **Vercel Functions** (Node.js 22) | Servidor en la alternativa Vercel + Supabase | Atiende cada visita, calcula precios, crea pedidos y sirve el panel. `api/index.js` conecta la tienda con Supabase. |
+| **Vercel Functions** (Node.js 24) | Servidor en la alternativa Vercel + Supabase | Atiende cada visita, calcula precios, crea pedidos y sirve el panel. `api/index.js` conecta la tienda con Supabase. |
 | **Supabase PostgreSQL** | Base de datos | Piezas, pedidos, clientas, afiliadas, libro de comisiones, costos, ajustes con historial y analítica. Con RLS activado como segunda barrera. |
 | **Supabase Storage** (bucket privado) | Archivos | Fotos y videos que subes, guías en PDF y capturas de pago. Las capturas y los PDF solo salen con permiso o con enlace que vence. |
 | **`pg`** (paquete de Node) | Conector a PostgreSQL | Conexión cifrada y con reintentos al *pooler* de Supabase. |
