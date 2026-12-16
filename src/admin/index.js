@@ -98,7 +98,7 @@ export async function handle(c) {
   if (path === '/admin/embajadoras/ajustes') return site.programSettings(c, 'embajadora');
   if (path === '/admin/emprendedoras/ajustes') return site.programSettings(c, 'emprendedora');
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+|nueva)$/))) return partners.edit(c, m[1]);
-  if ((m = path.match(/^\/admin\/afiliadas\/(\d+)\/vista$/))) return partners.viewAs(c, Number(m[1]));
+  if ((m = path.match(/^\/admin\/afiliadas\/(\d+)\/vista(?:\/(tienda|precios))?$/))) return partners.viewAs(c, Number(m[1]), m[2] || '');
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+)\/qr\.svg$/))) return partners.qr(c, Number(m[1]));
   if (path === '/admin/analitica') return analytics.dashboard(c);
   if (path === '/admin/utm') return analytics.utm(c);

@@ -40,7 +40,7 @@ export async function render(c, { page, slug = null, title, desc, crumbs, jsonld
     page, S, cols: cat.visibleCollections, body, data,
     seo: { title: meta.title, desc: meta.desc, canonical: base + c.url.pathname, og: seo.absUrl(base, og || mediaUrl(S['seo.default_og'])), noindex,
       jsonld: seo.jsonldTags(blocks) },
-    assetV: `${c.env.ASSET_VERSION || '3'}.8`, campaign: store || panel ? null : campaign, store, panel,
+    assetV: `${c.env.ASSET_VERSION || '3'}.9`, campaign: store || panel ? null : campaign, store, panel,
   });
   const hdr = noindex ? { 'X-Robots-Tag': 'noindex' } : {};
   if (data.tags) hdr['Content-Security-Policy'] = buildCsp({ extra: INT.cspExtra(data.tags) });
