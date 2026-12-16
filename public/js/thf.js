@@ -34,14 +34,18 @@ const waLink = (text) => '/ir/whatsapp?text=' + encodeURIComponent(text);
 
 /* ---------- Referida por: ?ref=CODIGO o /a/CODIGO (una sola por pedido, vence según los ajustes) ---------- */
 const CO = D.checkout || { mode: 'whatsapp', attrDays: 30 };
-const cart = Object.assign({ lines: [], zone: '', pay: '', code: '', refSource: '', coupon: '', store: '' }, store.get('thf-cart-v2', {}));
+// Carritos separados: uno para la tienda principal y uno para cada tienda de emprendedora. Nunca se cruzan pedidos ni precios.
+const CART_KEY = D.store ? `thf-cart-tienda-${D.store}` : 'thf-cart-v2';
+const cart = Object.assign({ lines: [], zone: '', pay: '', code: '', refSource: '', coupon: '', store: '' }, store.get(CART_KEY, {}));
+if (D.store) { cart.store = D.store; cart.storeName = D.storeName || ''; cart.code = ''; cart.refSource = ''; }
+else if (cart.store) { cart.store = ''; cart.storeName = ''; } // carrito antiguo que quedó ligado a una tienda de emprendedora: en la tienda principal vale el precio de THF
 safe(() => {
   const qs = new URLSearchParams(location.search);
   const ref = qs.get('ref');
-  if (ref && /^[A-Za-z0-9]{3,24}$/.test(ref)) { cart.code = ref.toUpperCase(); cart.refSource = 'enlace'; store.set('thf-ref', { code: cart.code, at: Date.now() }); store.set('thf-cart-v2', cart); }
+  if (!D.store && ref && /^[A-Za-z0-9]{3,24}$/.test(ref)) { cart.code = ref.toUpperCase(); cart.refSource = 'enlace'; store.set('thf-ref', { code: cart.code, at: Date.now() }); }
   const r = store.get('thf-ref', null);
-  if (r && Date.now() - r.at > (CO.attrDays || 30) * 864e5) { store.set('thf-ref', null); if (cart.refSource === 'enlace' && cart.code === r.code) { cart.code = ''; cart.refSource = ''; store.set('thf-cart-v2', cart); } }
-  if (D.store) { cart.store = D.store; cart.storeName = D.storeName || ''; store.set('thf-cart-v2', cart); }
+  if (r && Date.now() - r.at > (CO.attrDays || 30) * 864e5) { store.set('thf-ref', null); if (cart.refSource === 'enlace' && cart.code === r.code) { cart.code = ''; cart.refSource = ''; } }
+  store.set(CART_KEY, cart);
 }, 'ref');
 
 /* ---------- Origen de la visita (UTM y sitio de procedencia) y analítica propia ---------- */
@@ -312,7 +316,7 @@ document.addEventListener('click', (e) => {
 
 /* ---------- Carrito (el servidor cotiza; aquí solo se guarda lo elegido) ---------- */
 cart.lines = (cart.lines || []).filter((l) => l && ['product', 'look', 'digital'].includes(l.kind) && Number.isInteger(l.id));
-const saveCart = () => store.set('thf-cart-v2', cart);
+const saveCart = () => store.set(CART_KEY, cart);
 function lineKey(l) { return `${l.kind}:${l.id}:${l.color || ''}:${l.variant || ''}`; }
 function addLine(l) {
   const ex = cart.lines.find((x) => lineKey(x) === lineKey(l));
@@ -384,7 +388,7 @@ async function renderCart() {
    <div class="cart-opts">
      ${!q || q.physical ? `<div class="field"><label for="cZone">Entrega</label><select id="cZone">${zones.map((z) => `<option value="${esc(z.code)}"${q && z.code === q.zone.code ? ' selected' : ''}>${esc(z.name)}${z.eta ? ' · ' + esc(z.eta) : ''}</option>`).join('')}</select></div>` : ''}
      <div class="field"><label for="cPay">Método de pago preferido</label><select id="cPay">${pays.filter((p) => !p.islandOnly || island || (q && !q.physical)).map((p) => `<option value="${esc(p.code)}"${q && p.code === q.pay.code ? ' selected' : ''}>${esc(p.name)}${p.adj > 0 ? ` (+${p.adj / 100} %)` : p.adj < 0 ? ` (−${-p.adj / 100} %)` : ''}</option>`).join('')}</select></div>
-     ${cart.store ? `<p class="cart-store">Compras en la tienda de <b>${esc(cart.storeName || cart.store)}</b>${D.storeHome ? '' : ' · <button type="button" class="textlink" id="cStoreOff">Comprar en la tienda principal</button>'}</p>`
+     ${cart.store ? `<p class="cart-store">Compras en la tienda de <b>${esc(cart.storeName || cart.store)}</b></p>`
        : `<div class="field"><label for="cCode">Código de embajadora (opcional)</label><input id="cCode" value="${esc(cart.code)}" placeholder="Ej. MARIA10" autocomplete="off" maxlength="24"></div>`}
      <div class="field"><label for="cCoupon">Cupón de descuento (opcional)</label><div class="coupon-row"><input id="cCoupon" value="${esc(cart.coupon || '')}" placeholder="Escribe tu cupón" autocomplete="off" maxlength="24"><button type="button" class="btn btn-ghost" id="cCouponGo">Aplicar</button></div>
        ${q && q.coupon ? (q.coupon.ok ? `<small class="ok">Cupón ${esc(q.coupon.code)} aplicado${q.coupon.description ? ' · ' + esc(q.coupon.description) : ''}</small>` : `<small class="bad">${esc(q.coupon.error)}${q.coupon.needsLogin && !D.storeHome ? ' <a href="/cuenta">Entrar</a>' : ''}</small>`) : ''}</div>
@@ -397,7 +401,6 @@ async function renderCart() {
   const cz = $('#cZone'); if (cz) cz.onchange = (e) => { cart.zone = e.target.value; saveCart(); renderCart(); };
   $('#cPay').onchange = (e) => { cart.pay = e.target.value; saveCart(); renderCart(); };
   const cc = $('#cCode'); if (cc) { cc.oninput = (e) => { cart.code = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 24); cart.refSource = 'codigo'; e.target.value = cart.code; saveCart(); }; cc.onchange = () => renderCart(); }
-  const so = $('#cStoreOff'); if (so) so.onclick = () => { cart.store = ''; cart.storeName = ''; saveCart(); renderCart(); };
   const cpi = $('#cCoupon'), apply = () => { cart.coupon = cpi.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 24); saveCart(); renderCart(); };
   if (cpi) { $('#cCouponGo').onclick = apply; cpi.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }; }
   const tc = $('#toCheckout'); if (tc) tc.onclick = openCheckout;

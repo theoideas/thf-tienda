@@ -27,14 +27,23 @@ const publicQuote = (qt) => ({
 
 const session = async (c) => (await loadAccount(c.db, 'clienta', c.req))?.who || null;
 const refCookie = (c) => { const r = cookieGet(c.req, 'thf_ref') || ''; return /^[A-Z0-9]{3,24}$/.test(r) ? r : ''; };
+// Carritos separados: la tienda principal y la tienda de cada emprendedora no se cruzan.
+// Con el subdominio activo, en el dominio principal nunca se usa una tienda de emprendedora;
+// y una compra en la tienda de una emprendedora nunca lleva el código o el enlace de una embajadora.
+const scoped = (c, data) => {
+  const d = { ...data };
+  if (c.onAliada === false) d.store = '';
+  if (d.store) d.code = '';
+  return d;
+};
 
 export async function quoteApi(c) {
   guard(c);
   if (await rateLimited(c.db, `quote:${clientIp(c.req)}`, 120, 60)) return json({ error: 'Demasiadas solicitudes. Espera un momento.' }, 429);
-  const data = await readJson(c.req);
+  const data = scoped(c, await readJson(c.req));
   try {
     const me = await session(c);
-    return json(publicQuote(await quote(c.db, { ...data, code: data.code || refCookie(c) }, { customerId: me?.id ?? null })));
+    return json(publicQuote(await quote(c.db, { ...data, code: data.store ? '' : data.code || refCookie(c) }, { customerId: me?.id ?? null })));
   } catch (e) {
     if (e instanceof QuoteError) return json({ error: e.message }, 400);
     throw e;
@@ -45,7 +54,7 @@ export async function createOrder(c) {
   guard(c);
   const ip = clientIp(c.req);
   if (await rateLimited(c.db, `order:${ip}`, 8, 600)) return json({ error: 'Recibimos muchos pedidos desde tu conexión. Intenta de nuevo en unos minutos.' }, 429);
-  const data = await readJson(c.req);
+  const data = scoped(c, await readJson(c.req));
   if (data.website) return json({ error: 'Solicitud inválida.' }, 400); // campo trampa para robots
   if (!(await turnstileOk(c.env, data.turnstile, ip))) return json({ error: 'No pudimos verificar que eres una persona. Recarga la página e intenta de nuevo.' }, 400);
   if (!data.terms) return json({ error: 'Debes aceptar los términos para crear el pedido.' }, 400);
@@ -57,7 +66,7 @@ export async function createOrder(c) {
   const me = await session(c);
   let r;
   try {
-    r = await createOrderCore(c, data, { sessionCustomer: me, refCookie: refCookie(c) });
+    r = await createOrderCore(c, data, { sessionCustomer: me, refCookie: data.store ? '' : refCookie(c) });
   } catch (e) {
     if (e instanceof QuoteError || e instanceof ValidationError) return json({ error: e.message }, 400);
     throw e;
