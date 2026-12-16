@@ -715,7 +715,7 @@ safe(() => {
 /* ---------- Programas ---------- */
 safe(() => {
   const root = $('#progPage'); if (!root) return;
-  const com = (Number(S['programs.a.commission_pct']) || 0) / 100, payMin = (Number(S['programs.payout_min_usd']) || 0) * 100;
+  const com = (Number(S['programs.a.commission_pct']) || 0) / 100, payMin = (Number(S['programs.payout_min_usd']) || 0) * 100, payMinB = (Number(S['programs.b.payout_min_usd']) || Number(S['programs.payout_min_usd']) || 0) * 100;
   const tabs = $$('[data-tab]'), panes = $$('.ppane');
   let timer = null;
   function startTour(k) {
@@ -726,7 +726,9 @@ safe(() => {
     const tour = $('.tour', pane); if (tour) { tour.onmouseenter = () => { paused = true; }; tour.onmouseleave = () => { paused = false; go(i); }; }
     go(0); if (!RM.matches) timer = setInterval(() => { if (!paused && !document.hidden) go(i + 1); }, 5000);
   }
-  const show = (k, scroll) => { root.dataset.prog = k; tabs.forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === k)); panes.forEach((p) => (p.hidden = p.dataset.pane !== k)); if (scroll) { const top = $('#switch').getBoundingClientRect().top + scrollY - 70; scrollTo({ top, behavior: RM.matches ? 'auto' : 'smooth' }); } startTour(k); };
+  // Cada programa tiene su propia página: si el programa no está en esta página, se abre la suya
+  const PAGE = { a: '/embajadoras', b: '/emprendedoras' };
+  const show = (k, scroll) => { const pane = $(`.ppane[data-pane="${k}"]`); if (!pane) { location.href = PAGE[k] || '/programas'; return; } root.dataset.prog = k; tabs.forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === k)); if (scroll) scrollTo({ top: pane.getBoundingClientRect().top + scrollY - 70, behavior: RM.matches ? 'auto' : 'smooth' }); startTour(k); };
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab, t.hasAttribute('data-scroll'))));
   $$('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); show(b.dataset.go, true); }));
   // test
@@ -737,12 +739,12 @@ safe(() => {
     $$('.q button', quiz).forEach((b) => b.addEventListener('click', () => { const n = +b.closest('.q').dataset.q; ans[n] = b.dataset.v;
       if (n < qs.length - 1) return qshow(n + 1);
       const a = ans.filter((v) => v === 'a').length, bb = ans.filter((v) => v === 'b').length; const r = a > bb ? 'a' : bb > a ? 'b' : 'ambos';
-      const txt = { a: ['Embajadoras', 'Te va mejor compartir tu enlace y tu código con tu gente. Nosotros nos encargamos del resto.'], b: ['Emprendedoras', 'Te va mejor tener tu propia tienda, con tu nombre y tus precios. Nosotros elaboramos y enviamos.'], ambos: ['Los dos programas', 'Puedes unirte a ambos con una sola cuenta. Cada uno tiene su solicitud, su saldo y su panel.'] }[r];
+      const txt = { a: ['Embajadoras', 'Te va mejor compartir tu enlace y tu código con tu gente. Nosotros nos encargamos del resto.'], b: ['Emprendedoras', 'Te va mejor tener tu propia tienda, con tu nombre y tus precios. Nosotros elaboramos y enviamos.'], ambos: ['Los dos programas', 'Puedes postular a los dos. Cada uno tiene su propia postulación, su acceso, su saldo y su panel.'] }[r];
       qs.forEach((q) => (q.hidden = true)); const res = $('#quizResult'); res.hidden = false; res.dataset.r = r; $('#quizName').textContent = txt[0]; $('#quizWhy').textContent = txt[1];
       $('#quizGo').dataset.go = r === 'b' ? 'b' : 'a'; $('#quizGo').textContent = r === 'ambos' ? 'Empezar por Embajadoras' : 'Ver ' + txt[0]; }));
     $('#quizAgain').onclick = () => { ans.length = 0; $('#quizResult').hidden = true; qshow(0); };
   }
-  const barTxt = (sales) => (sales >= payMin ? `<b>¡Listo!</b> Con ${short(sales)} en ventas alcanzas el mínimo y se libera tu pago.` : `Llevas ${short(sales)} de ${short(payMin)} en ventas. Te faltan <b>${short(payMin - sales)}</b> para cobrar; lo acumulado se guarda.`);
+  const barTxt = (sales, min = payMin) => (sales >= min ? `<b>¡Listo!</b> Con ${short(sales)} en ventas alcanzas el mínimo y se libera tu pago.` : `Llevas ${short(sales)} de ${short(min)} en ventas. Te faltan <b>${short(min - sales)}</b> para cobrar; lo acumulado se guarda.`);
   // simulador A
   if ($('#aSales')) {
     const A = () => { const s = +$('#aSales').value, pr = +$('#aPrice').value * 100; $('#aSalesO').textContent = s; $('#aPriceO').textContent = short(pr); const sales = s * pr; $('#aOut').textContent = money(Math.round(sales * com));
@@ -760,7 +762,7 @@ safe(() => {
       $('#bRange').textContent = `Puedes venderla entre ${short(pick.min)} y ${short(pick.max)} · sugerido ${short(pick.sug)}`;
       const per = pr - cost; $('#bOut').textContent = money(per * q); $('#bPerTxt').innerHTML = `Ganas <b>${money(per)}</b> por pieza (${((per / pr) * 100).toFixed(1).replace('.', ',')} % del precio)`;
       $('#bCost').style.flexGrow = cost; $('#bGain').style.flexGrow = Math.max(0, per); $('#bCostL').textContent = 'Costo ' + money(cost); $('#bGainL').textContent = 'Tu ganancia ' + money(per);
-      const sales = pr * q; $('#bBar').style.width = Math.min(100, (sales / payMin) * 100) + '%'; $('#bBarL').innerHTML = barTxt(sales); };
+      const sales = pr * q; $('#bBar').style.width = Math.min(100, (sales / payMinB) * 100) + '%'; $('#bBarL').innerHTML = barTxt(sales, payMinB); };
     const setPick = (i) => { pick = PICK[i]; bp.min = Math.ceil(pick.min / 100); bp.max = Math.floor(pick.max / 100); bp.value = Math.round(pick.sug / 100); $$('#bPick .pick').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i); }); B(); };
     $('#bPick').addEventListener('click', (e) => { const b = e.target.closest('.pick'); if (b) setPick(+b.dataset.pk); });
     ['bPrice', 'bQty'].forEach((i) => $('#' + i).addEventListener('input', B)); setPick(0);
@@ -776,9 +778,11 @@ safe(() => {
     for (let d = 1; d <= days; d++) h += `<span class="${mark[d] || ''}">${d}${mark[d] ? `<em>${mark[d] === 'corte' ? 'Corte' : 'Pago'}</em>` : ''}</span>`;
     cal.innerHTML = h + '</div>';
   });
-  const h = location.hash.slice(1); const k = h === 'emprendedoras' ? 'b' : 'a';
-  show(k, false); if (h === 'embajadoras' || h === 'emprendedoras') setTimeout(() => show(k, true), 350); if (h === 'test' && quiz) setTimeout(() => quiz.scrollIntoView({ behavior: 'smooth' }), 350);
-  addEventListener('hashchange', () => { const h2 = location.hash.slice(1); if (h2 === 'embajadoras') show('a', true); if (h2 === 'emprendedoras') show('b', true); });
+  // Enlaces antiguos (/programas#embajadoras o #emprendedoras) llevan a la página de cada programa
+  const h = location.hash.slice(1);
+  if (!panes.length && (h === 'embajadoras' || h === 'emprendedoras')) { location.replace('/' + h); return; }
+  if (panes.length) startTour(panes[0].dataset.pane);
+  if (h === 'test' && quiz) setTimeout(() => quiz.scrollIntoView({ behavior: 'smooth' }), 350);
 }, 'programas');
 
 /* ---------- Postulación a los programas (se guarda en el panel) ---------- */
@@ -792,7 +796,8 @@ safe(() => {
     () => `<p class="note">Agrega al menos una red. Solo revisamos los enlaces.</p>
       <div class="field"><label for="apIg">Instagram</label><input id="apIg" placeholder="instagram.com/tu_usuario" maxlength="160" value="${esc(data.ig || '')}"></div>
       <div class="field"><label for="apTk">TikTok u otra red</label><input id="apTk" placeholder="tiktok.com/@tu_usuario" maxlength="160" value="${esc(data.tk || '')}"></div>
-      <div class="field"><label for="apF">Seguidores aproximados</label><select id="apF">${['Menos de 500', '500 a 2.000', '2.000 a 10.000', 'Más de 10.000'].map((o) => `<option${data.f === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>`,
+      <div class="field"><label for="apF">Seguidores aproximados</label><select id="apF">${['Menos de 500', '500 a 2.000', '2.000 a 10.000', 'Más de 10.000'].map((o) => `<option${data.f === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>
+      ${prog === 'emprendedora' ? `<div class="field"><label for="apStore">¿Cómo te gustaría que se llame tu tienda? (opcional)</label><input id="apStore" maxlength="60" placeholder="Ej.: Las joyas de Ana" value="${esc(data.store || '')}"></div>` : ''}`,
     () => `<div class="field"><label for="apWhy">¿Por qué quieres unirte? (una o dos líneas)</label><textarea id="apWhy" rows="3" maxlength="600">${esc(data.why || '')}</textarea></div>
       <div class="hp" aria-hidden="true"><label>No llenar <input id="apWeb" tabindex="-1" autocomplete="off"></label></div>
       <label class="note" style="cursor:pointer"><input type="checkbox" id="apTerms" style="margin-top:3px"> <span>Acepto los términos del programa. Entiendo que <b>no puedo recibir pagos de clientes</b> por las piezas.</span></label><div id="apTs"></div>`,
@@ -800,7 +805,7 @@ safe(() => {
   const titles = ['Sobre ti', 'Tus redes', 'Último paso'];
   const read = () => { const v = (id) => { const e = $('#' + id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : undefined; };
     if (step === 0) Object.assign(data, { name: v('apName'), city: v('apCity'), wa: v('apWa'), age: v('apAge') });
-    if (step === 1) Object.assign(data, { ig: v('apIg'), tk: v('apTk'), f: v('apF') });
+    if (step === 1) Object.assign(data, { ig: v('apIg'), tk: v('apTk'), f: v('apF'), store: v('apStore') });
     if (step === 2) Object.assign(data, { why: v('apWhy'), terms: v('apTerms'), website: v('apWeb') }); };
   const SOC = /^(https?:\/\/)?(www\.)?(instagram\.com|tiktok\.com|facebook\.com|youtube\.com|x\.com|pinterest\.com|wa\.me|linktr\.ee)\/[\w.@\-/]+$/i;
   const valid = () => { if (step === 0) { if (!data.name || !data.city || !data.wa) return 'Completa nombre, ciudad y WhatsApp.'; if (!data.age) return 'El programa es solo para mayores de 18 años.'; }
@@ -818,7 +823,7 @@ safe(() => {
     $('#apForm').onsubmit = async (e) => { e.preventDefault(); read(); const err = valid(); const el = $('#apErr'); if (err) { el.hidden = false; el.textContent = err; return; }
       if (step === 2) {
         const b = $('#apGo'); b.disabled = true;
-        try { await post('/api/requests', { kind: prog, name: data.name, city: data.city, phone: data.wa, website: data.website, turnstile: ($('#apTs') || {}).dataset ? $('#apTs').dataset.token : '', data: { age: data.age, terms: data.terms, ig: data.ig, tk: data.tk, f: data.f, why: data.why } }); tagEv('lead'); }
+        try { await post('/api/requests', { kind: prog, name: data.name, city: data.city, phone: data.wa, website: data.website, turnstile: ($('#apTs') || {}).dataset ? $('#apTs').dataset.token : '', data: { age: data.age, terms: data.terms, ig: data.ig, tk: data.tk, f: data.f, why: data.why, store: data.store || '' } }); tagEv('lead'); }
         catch (x) { el.hidden = false; el.textContent = x.message; b.disabled = false; return; }
       }
       step++; render(); };

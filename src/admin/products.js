@@ -34,7 +34,7 @@ const PRICES = [
   { k: 'is_demo_price', label: 'Precio de ejemplo (pendiente del precio real)', type: 'bool', wide: true },
 ];
 const PRIVATE = [
-  { k: 'cost_cents', label: 'Costo aliada (privado)', type: 'money' }, { k: 'suggested_cents', label: 'Precio sugerido de reventa', type: 'money' },
+  { k: 'cost_cents', label: 'Costo para emprendedoras (privado)', type: 'money' }, { k: 'suggested_cents', label: 'Precio sugerido de reventa', type: 'money' },
   { k: 'min_cents', label: 'Mínimo de reventa', type: 'money' }, { k: 'max_cents', label: 'Máximo de reventa', type: 'money' },
 ];
 const BOX = [{ k: 'is_bundle', label: 'Es una caja o paquete (precio único, no suma al mayor)', type: 'bool', wide: true }, { k: 'bundle_pieces', label: 'Piezas en la caja', type: 'int', min: 1, maxv: 500 }];
@@ -324,7 +324,7 @@ ${!isNew ? html`<section class="card" id="fotos"><h2>Fotos</h2>
   <div class="tagprev" data-tagprev aria-hidden="true"><span></span><small>Así se verá en la tarjeta</small></div>
   ${sec('Variantes', VARIANTS, 'Por ejemplo, los colores de cuarzo disponibles. En la tienda se ven como pequeñas muestras al pasar el cursor sobre la pieza, y la clienta elige una al pedir.')}
   ${sec('Precios', PRICES, 'Montos en USD. El servidor recalcula todo en cada pedido; los pedidos ya creados conservan su precio.')}
-  ${user.role === 'ADMIN' ? sec('Programa Aliadas (privado)', PRIVATE, 'Nunca se muestran en la tienda ni en el código de la página.') : ''}
+  ${user.role === 'ADMIN' ? sec('Programa Emprendedoras (privado)', PRIVATE, 'Nunca se muestran en la tienda ni en el código de la página.') : ''}
   ${user.role === 'ADMIN' && !isNew ? html`<section class="card"><h2>Costo de producción</h2><p>${row.prod_cost_cents != null ? html`Costo actual: <b>${money(row.prod_cost_cents)}</b> (materiales + mano de obra). ` : 'Todavía no tiene receta de materiales. '}<a class="btn sm ghost" href="/admin/costos/${row.id}">Abrir la estructura de costos</a></p></section>` : ''}
   ${sec('Caja o paquete', BOX)}
   ${sec('Cuadro pequeño (opcional)', INSET, hasInset ? 'Si es una piedra, escribe su nombre y de dónde proviene: aparece al pasar el cursor o al tocar el cuadro. Si es otra foto, deja el título vacío.' : 'Primero agrega una foto con el rol "Cuadro pequeño".')}

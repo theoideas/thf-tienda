@@ -86,8 +86,17 @@ export async function handle(c) {
   if (path === '/admin/aliadas-imagenes') return aliadas.page(c);
   if (path === '/admin/integraciones') return integ.page(c);
   if (path === '/admin/tienda') return storefront.page(c);
-  if (path === '/admin/afiliadas') return partners.list(c);
-  if (path === '/admin/comisiones' || path === '/admin/comisiones.csv') return partners.payable(c);
+  // Programas separados: Embajadoras y Emprendedoras, cada uno con su lista, sus pagos y sus ajustes
+  if (path === '/admin/afiliadas') return redirect(url.searchParams.get('tipo') === 'emprendedora' ? '/admin/emprendedoras' : '/admin/embajadoras', 301);
+  if (path === '/admin/comisiones' || path === '/admin/comisiones.csv') return redirect('/admin/embajadoras/comisiones' + (path.endsWith('.csv') ? '.csv' : ''), 301);
+  if (path === '/admin/embajadoras') return partners.list(c, 'embajadora');
+  if (path === '/admin/emprendedoras') return partners.list(c, 'emprendedora');
+  if (path === '/admin/embajadoras/nueva') return partners.edit(c, 'nueva', 'embajadora');
+  if (path === '/admin/emprendedoras/nueva') return partners.edit(c, 'nueva', 'emprendedora');
+  if (path === '/admin/embajadoras/comisiones' || path === '/admin/embajadoras/comisiones.csv') return partners.payable(c, 'embajadora');
+  if (path === '/admin/emprendedoras/ganancias' || path === '/admin/emprendedoras/ganancias.csv') return partners.payable(c, 'emprendedora');
+  if (path === '/admin/embajadoras/ajustes') return site.programSettings(c, 'embajadora');
+  if (path === '/admin/emprendedoras/ajustes') return site.programSettings(c, 'emprendedora');
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+|nueva)$/))) return partners.edit(c, m[1]);
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+)\/vista$/))) return partners.viewAs(c, Number(m[1]));
   if ((m = path.match(/^\/admin\/afiliadas\/(\d+)\/qr\.svg$/))) return partners.qr(c, Number(m[1]));

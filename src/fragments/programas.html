@@ -7,10 +7,10 @@
     <h1>Gana con THF <span class="script">a tu manera</span></h1>
     <p class="lede">Dos programas distintos para generar ingresos con joyería hecha a mano. Tú eliges cómo participar. Nosotros cobramos, elaboramos y enviamos.</p>
     <div class="pg-pick">
-      <button class="a" data-tab="a" data-scroll><span class="L">A</span><span><strong>Embajadoras</strong><small>Compartes tu enlace o código y ganas una comisión por cada venta.</small></span><span class="go" aria-hidden="true">→</span></button>
-      <button class="b" data-tab="b" data-scroll><span class="L">B</span><span><strong>Emprendedoras</strong><small>Abres tu propia tienda, pones tu precio y ganas la diferencia.</small></span><span class="go" aria-hidden="true">→</span></button>
+      <a class="a" href="/embajadoras"><span class="L">A</span><span><strong>Embajadoras</strong><small>Compartes tu enlace o código y ganas una comisión por cada venta.</small></span><span class="go" aria-hidden="true">→</span></a>
+      <a class="b" href="/emprendedoras"><span class="L">B</span><span><strong>Emprendedoras</strong><small>Abres tu propia tienda, pones tu precio y ganas la diferencia.</small></span><span class="go" aria-hidden="true">→</span></a>
     </div>
-    <p class="pg-hint">¿No sabes cuál elegir? <a href="#test">Responde 3 preguntas</a> · Puedes unirte a los dos.</p>
+    <p class="pg-hint">¿No sabes cuál elegir? <a href="#test">Responde 3 preguntas</a> · Cada programa tiene su propia página y su postulación.</p>
   </div>
 </section>
 
@@ -36,15 +36,8 @@
   </div>
 </section>
 
-<div class="switch-wrap" id="switch">
-  <div class="switch" role="tablist" aria-label="Elige un programa">
-    <button role="tab" data-tab="a" aria-selected="true" aria-controls="embajadoras"><i>A</i>Embajadoras</button>
-    <button role="tab" data-tab="b" aria-selected="false" aria-controls="emprendedoras"><i>B</i>Emprendedoras</button>
-  </div>
-</div>
-
 <!-- ================= PROGRAMA A ================= -->
-<section class="ppane" data-pane="a" id="embajadoras" role="tabpanel" aria-label="Programa A: Embajadoras">
+<section class="ppane" data-pane="a" id="embajadoras" aria-label="Programa A: Embajadoras">
   <div class="wrap">
     <div class="pp-intro">
       <div class="t"><p class="eyebrow">Programa A</p><h2>Embajadoras <span class="script">comparte y gana</span></h2></div>
@@ -133,7 +126,7 @@
 </section>
 
 <!-- ================= PROGRAMA B ================= -->
-<section class="ppane" data-pane="b" id="emprendedoras" role="tabpanel" aria-label="Programa B: Emprendedoras" hidden>
+<section class="ppane" data-pane="b" id="emprendedoras" aria-label="Programa B: Emprendedoras">
   <div class="wrap">
     <div class="pp-intro">
       <div class="t"><p class="eyebrow">Programa B</p><h2>Emprendedoras <span class="script">tu tienda, nosotros enviamos</span></h2></div>
@@ -227,7 +220,7 @@
 
 <section class="compare-sec" aria-label="Comparativa de programas">
   <div class="wrap">
-    <div class="block-h"><h3 style="font-size:var(--t-h2)">Diferencias <span class="script" style="color:var(--oro-texto);font-size:.7em">en 10 segundos</span></h3><p>Son programas separados. Puedes unirte a uno o a los dos, con una sola cuenta.</p></div>
+    <div class="block-h"><h3 style="font-size:var(--t-h2)">Diferencias <span class="script" style="color:var(--oro-texto);font-size:.7em">en 10 segundos</span></h3><p>Son programas separados: cada uno tiene su página, su postulación, su acceso y su panel.</p></div>
     <div class="tablewrap">
       <table class="ctable">
         <thead><tr><th scope="col"><span class="sr">Aspecto</span></th><th scope="col">Embajadoras</th><th scope="col">Emprendedoras</th></tr></thead>
@@ -239,7 +232,7 @@
           <tr class="same"><th scope="row">Inventario</th><td>No necesitas</td><td>No necesitas</td></tr>
           <tr class="same"><th scope="row">Envíos</th><td>Los hace THF</td><td>Los hace THF</td></tr>
           <tr class="same"><th scope="row">Cobro al cliente</th><td>Solo THF, por el WhatsApp oficial</td><td>Solo THF, por el WhatsApp oficial</td></tr>
-          <tr class="same"><th scope="row">Tu pago</th><td>Quincenal, al llegar a {{payout}} en ventas</td><td>Quincenal, al llegar a {{payout}} en ventas</td></tr>
+          <tr class="same"><th scope="row">Tu pago</th><td>Quincenal, al llegar a {{payout}} en ventas</td><td>Quincenal, al llegar a {{payout_b}} en ventas</td></tr>
         </tbody>
       </table>
     </div>
@@ -270,7 +263,7 @@
       <details><summary>¿Cuánto voy a ganar?</summary><p>Depende de lo que vendas. No prometemos ingresos. El simulador solo muestra cómo se calcula: en Embajadoras, un porcentaje del valor de los productos; en Emprendedoras, tu precio menos el costo.</p></details>
       <details><summary>¿Tengo que comprar mercancía o enviar paquetes?</summary><p>No. Las piezas se elaboran bajo pedido en nuestro taller y THF las despacha directamente al cliente.</p></details>
       <details><summary>¿Cuándo y cómo me pagan?</summary><p>Cuando acumulas el mínimo en ventas elegibles, tu saldo entra en el siguiente corte quincenal (días 15 y último). Pagamos 5 días después, en bolívares, por Pago Móvil o transferencia, con la tasa del día de pago. En tu panel ves cada movimiento y la fecha de cada pago.</p></details>
-      <details><summary>¿Puedo estar en los dos programas?</summary><p>Sí. Con una sola cuenta, pero cada programa tiene su propia solicitud, sus términos, su saldo y su panel.</p></details>
+      <details><summary>¿Puedo estar en los dos programas?</summary><p>Sí, pero son programas separados: postulas a cada uno por separado y cada uno tiene su propio acceso, sus términos, su saldo y su panel.</p></details>
       <details><summary>¿Qué evalúan de mis redes?</summary><p>Revisamos tus canales (Instagram, TikTok, Facebook, grupos de WhatsApp u otros), cómo interactúa tu audiencia y la afinidad con la marca. No exigimos una cifra mínima de seguidores. Debes ser mayor de 18 años.</p></details>
     </div>
   

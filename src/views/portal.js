@@ -1,6 +1,7 @@
-// Portal de afiliadas (embajadoras y aliadas). La dueña lo ve igual desde el panel con "Ver como ella" (solo lectura).
+// Portal de embajadoras y panel de emprendedoras: cada programa con su propia entrada. La dueña lo ve igual desde el panel con "Ver como ella" (solo lectura).
 import { html, raw } from '../lib/html.js';
 import { money } from '../lib/pricing.js';
+import { holdDays, payoutMin } from '../lib/partners.js';
 import { STATUS_PUBLIC, csrfField, fmtDate } from './shop.js';
 
 const KIND = { comision: 'Comisión', ganancia: 'Ganancia', reversa: 'Reversa', ajuste: 'Ajuste', pago: 'Pago recibido' };
@@ -8,11 +9,11 @@ const shell = (title, kicker, body) => html`<section class="page-head acct-head 
 <section class="wrap acct portal">${body}</section><div style="height:clamp(40px,8vh,90px)"></div>`;
 
 export function portalLogin({ e, msg, aliada = false }) {
-  return shell(aliada ? 'Panel de aliadas' : 'Portal de afiliadas', aliada ? 'Tu tienda y tus ganancias' : 'Embajadoras y aliadas', html`<div class="acct-card"><h2>Entra a tu portal</h2>${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" role="alert">${e}</p>` : ''}
-<form method="post" action="/afiliadas/entrar" class="acct-form"><div class="field"><label for="sMail">Correo</label><input id="sMail" name="email" type="email" required autocomplete="username"></div>
+  return shell(aliada ? 'Panel de emprendedoras' : 'Portal de embajadoras', aliada ? 'Tu tienda y tus ganancias' : 'Tu enlace y tus comisiones', html`<div class="acct-card"><h2>${aliada ? 'Entra a tu panel' : 'Entra a tu portal'}</h2>${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" role="alert">${e}</p>` : ''}
+<form method="post" action="/afiliadas/entrar" class="acct-form">${aliada ? html`<input type="hidden" name="p" value="emprendedoras">` : ''}<div class="field"><label for="sMail">Correo</label><input id="sMail" name="email" type="email" required autocomplete="username"></div>
 <div class="field"><label for="sPw">Contraseña</label><input id="sPw" name="password" type="password" required autocomplete="current-password"></div><button class="btn btn-solid">Entrar <span class="arr"></span></button></form>
 <p class="small muted">¿Primera vez? Usa el enlace de acceso que te enviamos por WhatsApp. ¿Lo perdiste? Escríbenos.</p></div>
-${aliada ? '' : html`<div class="acct-card alt"><h2>¿Quieres ser parte?</h2><p>Conoce los programas Embajadoras y Aliadas.</p><p><a class="btn btn-ghost" href="/programas">Ver los programas</a></p></div>`}`);
+${aliada ? '' : html`<div class="acct-card alt"><h2>¿Quieres ser embajadora?</h2><p>Comparte tu enlace o tu código y gana una comisión por cada venta.</p><p><a class="btn btn-ghost" href="/embajadoras">Conoce el programa</a></p></div>`}`);
 }
 
 export function portalSetPassword({ t, e, name }) {
@@ -34,9 +35,9 @@ const tabs = (p, active, csrf) => html`<nav class="pt-tabs" aria-label="Tu porta
 
 export function portalDashboard({ p, S, stats, bal, ledger, orders, link, store, qr, csrf, readonly = false, rule }) {
   const isB = p.kind === 'emprendedora';
-  const min = Number(S['programs.payout_min_usd'] || 0) * 100;
+  const min = payoutMin(S, p.kind);
   return html`${readonly ? html`<p class="preview-bar">Vista de la dueña · así ve ${p.name} su portal (solo lectura)</p>` : ''}
-${shell(`Hola, ${p.name.split(' ')[0]}`, isB ? 'Aliada THF' : 'Embajadora THF', html`
+${shell(`Hola, ${p.name.split(' ')[0]}`, isB ? 'Emprendedora THF' : 'Embajadora THF', html`
 ${readonly ? '' : tabs(p, 'panel', csrf)}
 <div class="pt-kpis">
   <div><small>${isB ? 'Visitas a tu tienda' : 'Visitas por tu enlace'}</small><b>${stats.clicks}</b></div><div><small>Pedidos</small><b>${stats.orders}</b></div>
@@ -56,8 +57,8 @@ ${readonly ? '' : tabs(p, 'panel', csrf)}
   <p class="pt-note">Nunca recibes pagos de clientas: todas pagan directo a ${S['brand.name']}.</p>
 </div>
 <div class="pt-card"><h2>Tu saldo</h2>
-  <dl class="pt-bal"><div><dt>Disponible para cobrar</dt><dd>${money(bal.available)}</dd></div><div><dt>En espera (${S['programs.hold_days']} días por cambios o devoluciones)</dt><dd>${money(bal.held)}</dd></div><div><dt>Ya cobrado</dt><dd>${money(bal.paid)}</dd></div></dl>
-  <p class="small muted">${isB ? 'Tu ganancia es la diferencia entre tu precio de venta y tu costo de aliada de cada pieza.' : rule.mode === 'pct' ? `Tu comisión es el ${rule.bps / 100} % de cada venta pagada (sin envío).` : rule.mode === 'monto' ? `Tu comisión es ${money(rule.fixed)} por ${rule.per === 'pieza' ? 'pieza' : 'pedido'} pagado.` : `Tu comisión es el ${rule.bps / 100} % más ${money(rule.fixed)} por ${rule.per === 'pieza' ? 'pieza' : 'pedido'}.`} Pagamos desde ${money(min)} disponibles.</p>
+  <dl class="pt-bal"><div><dt>Disponible para cobrar</dt><dd>${money(bal.available)}</dd></div><div><dt>En espera (${holdDays(S, p.kind)} días por cambios o devoluciones)</dt><dd>${money(bal.held)}</dd></div><div><dt>Ya cobrado</dt><dd>${money(bal.paid)}</dd></div></dl>
+  <p class="small muted">${isB ? 'Tu ganancia es la diferencia entre tu precio de venta y tu costo de cada pieza.' : rule.mode === 'pct' ? `Tu comisión es el ${rule.bps / 100} % de cada venta pagada (sin envío).` : rule.mode === 'monto' ? `Tu comisión es ${money(rule.fixed)} por ${rule.per === 'pieza' ? 'pieza' : 'pedido'} pagado.` : `Tu comisión es el ${rule.bps / 100} % más ${money(rule.fixed)} por ${rule.per === 'pieza' ? 'pieza' : 'pedido'}.`} Pagamos desde ${money(min)} disponibles.</p>
   ${ledger.length ? html`<div class="tbl-x"><table class="pt-tbl"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Detalle</th><th>Monto</th></tr></thead><tbody>${ledger.map((l) => html`<tr><td>${fmtDate(l.created_at)}</td><td>${KIND[l.kind]}</td><td>${l.note}${l.ref ? html` · ${l.ref}` : ''}</td><td class="${l.amount_cents < 0 ? 'neg' : ''}">${money(l.amount_cents)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">Aún no hay movimientos.</p>`}
 </div>
 <div class="pt-card"><h2>Pedidos que llegaron por ti</h2>
@@ -71,7 +72,7 @@ export function portalStore({ p, opts, presets, csrf, msg, e, store, brand = 'TH
   const cur = opts.banners.find((b) => b.id === p.store_banner_id);
   const sw = (name, list, val) => html`<div class="pt-swatches" role="radiogroup">${list.map(([hex, label]) => html`<label class="pt-sw" title="${label}"><input type="radio" name="${name}_p" value="${hex}"${hex.toUpperCase() === val.toUpperCase() ? raw(' checked') : ''} data-sw="${name}"><span style="background:${hex}"></span><em>${label}</em></label>`)}
   <label class="pt-sw pt-pick" title="Otro color"><input type="color" name="${name}" value="${val}" data-color="${name}" aria-label="Elegir otro color"><em>Otro</em></label></div>`;
-  return shell('Mi tienda', 'Tienda de aliada', html`${tabs(p, 'tienda', csrf)}
+  return shell('Mi tienda', 'Emprendedora THF', html`${tabs(p, 'tienda', csrf)}
 ${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" role="alert">${e}</p>` : ''}
 <form method="post" class="pt-store" data-store-editor>${csrfField(csrf)}
 <div class="pt-card"><h2>Nombre de tu tienda</h2>
@@ -86,7 +87,7 @@ ${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" 
   <div class="pt-preview" data-preview style="--pv-bg:${bg};--pv-fg:${fg}"><i class="pt-pv-ban" data-prev-banner style="${cur ? `background-image:url('${cur.url}')` : ''}"${cur ? '' : raw(' hidden')}></i><small>Así se ve</small><b data-prev-title>${p.store_title || `Tienda ${p.name.split(' ')[0]}`}</b><span data-prev-subtitle>${p.store_subtitle || 'joyería hecha en Margarita'}</span></div>
 </div>
 <div class="pt-card"><h2>Banner principal <small>(opcional)</small></h2>
-  <p class="small muted">Las fotos las prepara ${brand} para las tiendas aliadas. Elige una o déjala sin banner.</p>
+  <p class="small muted">Las fotos las prepara ${brand} para las tiendas de las emprendedoras. Elige una o déjala sin banner.</p>
   <div class="pt-banners" role="radiogroup">
     <label class="pt-ban none"><input type="radio" name="banner" value="none"${p.store_banner_id ? '' : raw(' checked')}><span>Sin banner</span></label>
     ${opts.banners.map((b) => html`<label class="pt-ban"><input type="radio" name="banner" value="${b.id}"${b.id === p.store_banner_id ? raw(' checked') : ''}><img src="${b.url}" alt="${b.title}" loading="lazy"><em>${b.title}</em></label>`)}
@@ -102,7 +103,7 @@ ${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err" 
 export function portalPrices({ p, rows, csrf, msg, e }) {
   const ready = rows.filter((r) => r.options.length), soon = rows.filter((r) => !r.options.length);
   const on = ready.filter((r) => r.visible).length;
-  return shell('Mis piezas', 'Tienda de aliada', html`${tabs(p, 'precios', csrf)}
+  return shell('Mis piezas', 'Emprendedora THF', html`${tabs(p, 'precios', csrf)}
 ${msg ? html`<p class="acct-ok">${msg}</p>` : ''}${e ? html`<p class="acct-err">${e}</p>` : ''}
 <p class="small muted pt-intro">Activa las piezas que quieres mostrar, ponles tu precio dentro del rango y elige su foto. Tu ganancia es tu precio menos tu costo. <b>${on} de ${ready.length}</b> piezas disponibles están en tu tienda.</p>
 <form method="post" class="pt-pieces">${csrfField(csrf)}
@@ -113,9 +114,9 @@ ${ready.map((r) => html`<article class="pt-piece">
   <p class="pt-gain"><span>Ganas</span><b data-gain>${r.cost != null ? money(r.price - r.cost) : '—'}</b></p>
   <label class="pt-toggle"><input type="checkbox" name="v_${r.id}" value="1"${r.visible ? raw(' checked') : ''}><span>Mostrar</span></label></div></div>
 </article>`)}
-${ready.length ? '' : html`<p class="muted">THF todavía está preparando las fotos de las piezas para las tiendas aliadas.</p>`}
+${ready.length ? '' : html`<p class="muted">THF todavía está preparando las fotos de las piezas para las tiendas de las emprendedoras.</p>`}
 <div class="pt-save sticky"><button class="pt-btn solid lg">Guardar mis piezas</button></div>
 </form>
-${soon.length ? html`<details class="pt-card pt-soonlist"><summary><h2>Próximamente <small>(${soon.length})</small></h2><span class="small muted">Piezas que THF está preparando para las tiendas aliadas</span></summary>
+${soon.length ? html`<details class="pt-card pt-soonlist"><summary><h2>Próximamente <small>(${soon.length})</small></h2><span class="small muted">Piezas que THF está preparando para las tiendas de las emprendedoras</span></summary>
 <ul>${soon.map((r) => html`<li><b>${r.name}</b><small class="muted">rango ${money(r.min)} – ${money(r.max)}</small></li>`)}</ul></details>` : ''}`);
 }

@@ -23,6 +23,8 @@ const PAGES = [
   [/^\/caja-de-joyeria\/?$/, (c) => P.boxPage(c)],
   [/^\/joyeria-personalizada\/?$/, (c) => P.customPage(c)],
   [/^\/programas\/?$/, (c) => P.programsPage(c)],
+  [/^\/embajadoras\/?$/, (c) => P.programsPage(c, 'embajadora')],
+  [/^\/emprendedoras\/?$/, (c) => P.programsPage(c, 'emprendedora')],
   [/^\/guias\/?$/, (c) => P.libraryPage(c)],
   [/^\/joyeria-en-margarita\/?$/, (c) => P.localPage(c)],
   [/^\/envios-venezuela\/?$/, (c) => P.shippingPage(c)],
@@ -61,6 +63,8 @@ async function route(c) {
   const path = url.pathname;
   const method = req.method;
 
+  // Comprobación de que un dominio (p. ej. el subdominio de las emprendedoras) ya llega a esta tienda
+  if (path === '/__thf/ping') return new Response('thf-ok', { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
   const clean = cleanUrlRedirect(url);
   if (clean) return redirect(clean, 301);
   if (path === '/setup' || path.startsWith('/setup/')) return setupPage(c);
@@ -69,7 +73,7 @@ async function route(c) {
     return redirect('/setup');
   }
   await ensureMigrated(c.db);
-  // Aliadas en su propio subdominio (Ajustes → Aliadas): ahí solo viven su portal y sus tiendas
+  // Emprendedoras en su propio subdominio (Emprendedoras → Ajustes y subdominio): ahí solo viven su panel y sus tiendas
   const aH = aliadaHost(await c.db.settings());
   if (aH) {
     c.onAliada = url.hostname.toLowerCase() === aH;

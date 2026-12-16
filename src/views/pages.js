@@ -1,5 +1,6 @@
 import { fill, html, paras, raw } from '../lib/html.js';
 import { money } from '../lib/pricing.js';
+import { payoutMin } from '../lib/partners.js';
 import { card, colorPicker, crumbsNav, lookBoard, pcard, price } from './parts.js';
 import { coverageStrip } from './local.js';
 import { isHidden, renderPart, vals } from '../lib/content.js';
@@ -245,7 +246,10 @@ export function looksView({ cat }) {
 // ---------------------------------------------------------------- páginas fijas con fragmentos
 export const boxView = ({ S, box, C }) => fill(renderPart('caja', C), { boxUnit: money(box.unit).replace(',00', ''), boxPrice: money(box.price), boxOff: box.offPct, boxPer: money(box.perPiece), lead: S['orders.lead_time_text'] });
 export const customView = ({ S, C }) => fill(renderPart('personalizada', C), { wa: S['contact.whatsapp_display'] });
-export function programsView({ S, C }) {
+// Programas: la portada (/programas) y una página para cada programa (/embajadoras y /emprendedoras), con la misma plantilla editable
+const PROG_PARTS = { hub: [0, 1, 4, 5, 6], embajadora: [2, 6], emprendedora: [3, 6] };
+const PROG_NAME = { embajadora: 'Embajadoras', emprendedora: 'Emprendedoras' };
+export function programsView({ S, C, which = 'hub' }) {
   let seed = 7;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   const cells = [];
@@ -255,8 +259,14 @@ export function programsView({ S, C }) {
     if (fin) { const rr = r < 3 ? r : r - 6, cc = c < 3 ? c : c - 6; on = rr !== 1 || cc !== 1 ? rr === 0 || rr === 2 || cc === 0 || cc === 2 : true; } else on = rnd() < 0.5;
     cells.push(on ? '<i></i>' : '<i class="o"></i>');
   }
-  return fill(renderPart('programas', C), { wa: S['contact.whatsapp_display'], qr: raw(cells.join('')), commission: S['programs.a.commission_pct'],
-    payout: money(Number(S['programs.payout_min_usd'] || 0) * 100).replace(',00', '') });
+  let tpl = renderPart('programas', C, PROG_PARTS[which] || PROG_PARTS.hub);
+  if (which !== 'hub') {
+    // Página propia del programa: ruta de navegación y el nombre del programa como título principal
+    tpl = tpl.replace('<div class="pp-intro">', `<nav class="crumbs pp-crumbs" aria-label="Ruta"><a href="/">Inicio</a><span aria-hidden="true">/</span><a href="/programas">Programas</a><span aria-hidden="true">/</span><span>${PROG_NAME[which]}</span></nav><div class="pp-intro">`)
+      .replace(/<h2>([\s\S]*?)<\/h2>/, '<h1>$1</h1>');
+  }
+  return fill(tpl, { wa: S['contact.whatsapp_display'], qr: raw(cells.join('')), commission: S['programs.a.commission_pct'],
+    payout: money(payoutMin(S, 'embajadora')).replace(',00', ''), payout_b: money(payoutMin(S, 'emprendedora')).replace(',00', '') });
 }
 
 // ---------------------------------------------------------------- biblioteca

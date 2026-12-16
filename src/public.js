@@ -40,7 +40,7 @@ export async function render(c, { page, slug = null, title, desc, crumbs, jsonld
     page, S, cols: cat.visibleCollections, body, data,
     seo: { title: meta.title, desc: meta.desc, canonical: base + c.url.pathname, og: seo.absUrl(base, og || mediaUrl(S['seo.default_og'])), noindex,
       jsonld: seo.jsonldTags(blocks) },
-    assetV: `${c.env.ASSET_VERSION || '3'}.6`, campaign: store || panel ? null : campaign, store, panel,
+    assetV: `${c.env.ASSET_VERSION || '3'}.7`, campaign: store || panel ? null : campaign, store, panel,
   });
   const hdr = noindex ? { 'X-Robots-Tag': 'noindex' } : {};
   if (data.tags) hdr['Content-Security-Policy'] = buildCsp({ extra: INT.cspExtra(data.tags) });
@@ -170,15 +170,17 @@ export async function customPage(c) {
   });
 }
 
-export async function programsPage(c) {
+export async function programsPage(c, which = 'hub') {
   const S = await c.db.settings();
+  const sub = { embajadora: ['Embajadoras', '/embajadoras', 'Programa de Embajadoras THF: comparte tu enlace o tu código y gana una comisión por cada venta.'],
+    emprendedora: ['Emprendedoras', '/emprendedoras', 'Programa de Emprendedoras THF: abre tu propia tienda, pon tu precio y gana la diferencia. THF elabora, cobra y envía.'] }[which];
   return render(c, {
-    page: 'programas', slug: 'programas', title: 'Programas THF', desc: '',
-    crumbs: [['Inicio', '/'], ['Programas', '/programas']],
+    page: 'programas', slug: sub ? sub[1].slice(1) : 'programas', title: sub ? `${sub[0]} · Programas THF` : 'Programas THF', desc: sub ? sub[2] : '',
+    crumbs: [['Inicio', '/'], ['Programas', '/programas'], ...(sub ? [[sub[0], sub[1]]] : [])],
     jsonld: [seo.faqLd([['¿Esto es un esquema piramidal?', 'No. Solo ganas por piezas vendidas a clientes reales, nunca por reclutar personas.'],
       ['¿Tengo que comprar mercancía?', 'No. Las piezas se elaboran bajo pedido y THF las despacha.'],
       ['¿Quién cobra a la clienta?', 'Solo THF, por su WhatsApp oficial. Las embajadoras y emprendedoras nunca reciben pagos de clientes.']])],
-    body: V.programsView({ S, C: await loadContent(c.db) }),
+    body: V.programsView({ S, C: await loadContent(c.db), which }),
     // Simulador: números de MUESTRA definidos en Ajustes, nunca el costo real de una pieza
     extra: { sim: (S['programs.b.sim_examples'] || []).map((x) => ({ name: x.name, img: x.img, base: x.cost, sug: x.sug, min: x.min, max: x.max })) },
   });
@@ -303,7 +305,7 @@ export async function sitemap(c) {
   const digital = await digitalProducts(c.db);
   const urls = [
     ['/'], ['/catalogo'], ['/joyeria-en-margarita'], ['/envios-venezuela'],
-    ['/compra-el-look'], ['/caja-de-joyeria'], ['/joyeria-personalizada'], ['/programas'],
+    ['/compra-el-look'], ['/caja-de-joyeria'], ['/joyeria-personalizada'], ['/programas'], ['/embajadoras'], ['/emprendedoras'],
     ['/preguntas-frecuentes'], ['/guias']
   ];
   for (const col of cat.visibleCollections) urls.push([col.url, [col.hero, col.card]]);
