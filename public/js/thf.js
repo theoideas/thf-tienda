@@ -63,10 +63,16 @@ const SRC = (() => {
   if (fresh) { now.landing = location.pathname; store.set('thf-src', now); return now; }
   return store.get('thf-src', { utm_source: '', utm_medium: '', utm_campaign: '', utm_content: '', ref_host: '', landing: location.pathname });
 })();
-/* ---------- Etiquetas de medición (GA4, Meta, TikTok): solo si la dueña puso sus IDs en el panel ---------- */
+/* ---------- Etiquetas de medición (GTM, GA4, Meta, TikTok): solo si la dueña puso sus IDs en el panel ---------- */
 const TG = D.tags || null;
 const addScript = (src) => { const s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); };
 if (TG) safe(() => {
+  if (TG.gtm) {
+    window.dataLayer = window.dataLayer || [];
+    if (!window.gtag) window.gtag = function () { window.dataLayer.push(arguments); };
+    window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    addScript('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(TG.gtm));
+  }
   if (TG.ga4) {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
@@ -97,6 +103,7 @@ function tagEv(type, extra) {
     order: ['generate_lead', 'Lead', 'PlaceAnOrder'], wa_click: ['contact', 'Contact', 'Contact'], lead: ['generate_lead', 'Lead', 'SubmitForm'], signup: ['sign_up', 'CompleteRegistration', 'CompleteRegistration'] };
   const m = map[type]; if (!m) return;
   try {
+    if (TG.gtm) (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: m[0], currency: 'USD' }, value != null ? { value } : {}, item ? { items: [item] } : {}, extra && extra.code ? { transaction_id: extra.code } : {}));
     if (TG.ga4 && window.gtag) window.gtag('event', m[0], Object.assign({ currency: 'USD' }, value != null ? { value } : {}, item ? { items: [item] } : {}, extra && extra.code ? { transaction_id: extra.code } : {}));
     if (TG.meta && window.fbq) window.fbq('track', m[1], Object.assign({ currency: 'USD' }, value != null ? { value } : {}, p ? { content_ids: [p.sku || p.slug], content_type: 'product', content_name: p.name } : {}));
     if (TG.tiktok && window.ttq) window.ttq.track(m[2], Object.assign({ currency: 'USD' }, value != null ? { value } : {}, p ? { content_id: p.sku || p.slug, content_type: 'product', content_name: p.name } : {}));

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { makeEnv } from '../dev/server.mjs';
 import { DB } from '../src/lib/db.js';
 import { digitalSeoDesc, fitDesc, fitTitle, productSeoDesc, productSeoTitle } from '../src/lib/seo.js';
+import * as INT from '../src/lib/integrations.js';
 
 const worker = (await import('../src/index.js')).default;
 const env = await makeEnv();
@@ -73,6 +74,22 @@ test('URLs alternativas de fuera van 301 a la limpia (GSC: inválida, tilde y pa
     const r = await call(path, { redirect: 'manual' });
     assert.equal(r.status, 200, `${path} respondió ${r.status}`);
   }
+});
+
+test('GTM: el ID se valida, llega al navegador y la CSP abre su dominio', async () => {
+  assert.equal(INT.cleanId('gtm', 'gtm-wlsx8l84'), 'GTM-WLSX8L84');
+  assert.throws(() => INT.cleanId('gtm', 'GTM-'), /formato/);
+  assert.deepEqual(INT.publicTags({ 'integrations.gtm_id': 'GTM-WLSX8L84', 'integrations.ga4_id': '' }), { gtm: 'GTM-WLSX8L84' });
+  const x = INT.cspExtra({ gtm: 'GTM-WLSX8L84' });
+  assert.ok(x.script.includes('https://www.googletagmanager.com'));
+  assert.ok(x.frame.includes('https://www.googletagmanager.com'));
+  await db.setSetting('integrations.gtm_id', 'GTM-WLSX8L84', null, 'prueba gtm');
+  const r = await call('/catalogo');
+  assert.equal(r.status, 200);
+  assert.ok((r.headers.get('content-security-policy') || '').includes('https://www.googletagmanager.com'));
+  const h = await r.text();
+  assert.ok(h.includes('"gtm":"GTM-WLSX8L84"'), 'el ID no llegó en thf-data');
+  assert.ok(h.includes('https://www.googletagmanager.com/ns.html?id=GTM-WLSX8L84'), 'falta el noscript de GTM tras <body>');
 });
 
 test('el HTML servido respeta los límites en los tipos de página críticos', async () => {

@@ -126,6 +126,7 @@ export function layout({ page, seo, S, cols, body, data, nonce, assetV = '1', ca
   const d = S['brand.descriptor'] || 'Accesorios';
   const isDemoWa = String(S['contact.whatsapp_display'] || '').endsWith('000 0000');
   const ig = String(S['contact.instagram'] || '').replace('@', '');
+  const gtmId = data && data.tags && /^GTM-[A-Z0-9]{5,10}$/.test(data.tags.gtm || '') ? data.tags.gtm : '';
   return html`<!doctype html>
 <html lang="es-VE">
 <head>
@@ -161,6 +162,7 @@ ${S['seo.google_verification'] ? html`<meta name="google-site-verification" cont
 ${raw(seo.jsonld || '')}
 </head>
 <body data-page="${page}"${store ? raw(' class="is-store"') : ''}>
+${gtmId ? raw(`<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${gtmId}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`) : ''}
 ${page === 'home' ? fill(FRAG.splash, { descriptor: d }) : ''}
 <a class="skip" href="#contenido">Saltar al contenido</a>
 ${store ? storeHeader(store, S) : panel ? panelHeader(S, d) : mainHeader({ S, d, page, cols, campaign })}

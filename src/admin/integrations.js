@@ -11,7 +11,7 @@ import { HttpError, readForm, redirect } from '../http.js';
 import { afterWrite, needReauth } from './common.js';
 import { badge, csrf, fmt, layout } from './ui.js';
 
-const KEYS = { ga4: 'integrations.ga4_id', meta: 'integrations.meta_pixel_id', tiktok: 'integrations.tiktok_pixel_id' };
+const KEYS = { gtm: 'integrations.gtm_id', ga4: 'integrations.ga4_id', meta: 'integrations.meta_pixel_id', tiktok: 'integrations.tiktok_pixel_id' };
 const evName = Object.fromEntries(WH.WEBHOOK_EVENTS);
 
 export async function page(c) {
@@ -90,10 +90,11 @@ ${shown ? html`<section class="card secret-once" role="alert"><h2>Secreto de “
 
 <section class="card" id="medicion"><h2>Analítica y píxeles</h2>
 <p class="help">Pega solo el ID (no el código). La tienda carga cada etiqueta únicamente si su ID está puesto y abre en la política de seguridad solo los dominios de esa herramienta.
-Eventos que se envían: vista de pieza, añadir al pedido, iniciar pedido, pedido creado, contacto por WhatsApp y solicitudes. La <b>compra</b> se envía desde el servidor cuando verificas el pago.</p>
+Eventos que se envían: vista de pieza, añadir al pedido, iniciar pedido, pedido creado, contacto por WhatsApp y solicitudes. Con <b>Google Tag Manager</b> esos mismos eventos llegan a la capa de datos (<code>dataLayer</code>) con nombres estándar (<code>view_item</code>, <code>add_to_cart</code>, <code>begin_checkout</code>…), para crear en Tag Manager las etiquetas de GA4, Meta u otras sin tocar la tienda. La <b>compra</b> se envía desde el servidor cuando verificas el pago.</p>
 <form method="post" class="stack">${csrf(c)}<input type="hidden" name="_action" value="tags">
 <div class="grid">
-  <label class="fld">Google Analytics 4 · ID de medición<input name="ga4" value="${S['integrations.ga4_id'] || ''}" placeholder="G-AB12CD34EF" maxlength="20" autocomplete="off" spellcheck="false"><small class="help">Analytics → Administrar → Flujos de datos → Web.</small></label>
+  <label class="fld">Google Tag Manager · ID del contenedor<input name="gtm" value="${S['integrations.gtm_id'] || ''}" placeholder="GTM-AB12CD34" maxlength="20" autocomplete="off" spellcheck="false"><small class="help">Tag Manager → Admin → Instalar Tag Manager. Desde el contenedor administras GA4, Meta y otros píxeles.</small></label>
+  <label class="fld">Google Analytics 4 · ID de medición<input name="ga4" value="${S['integrations.ga4_id'] || ''}" placeholder="G-AB12CD34EF" maxlength="20" autocomplete="off" spellcheck="false"><small class="help">Analytics → Administrar → Flujos de datos → Web. Si usas GTM, este ID puede ir solo dentro del contenedor.</small></label>
   <label class="fld">Píxel de Meta (Facebook e Instagram) · ID<input name="meta" value="${S['integrations.meta_pixel_id'] || ''}" placeholder="123456789012345" inputmode="numeric" maxlength="20" autocomplete="off"><small class="help">Administrador de eventos → Orígenes de datos.</small></label>
   <label class="fld">Píxel de TikTok · ID<input name="tiktok" value="${S['integrations.tiktok_pixel_id'] || ''}" placeholder="C9ABCDEF1234567890" maxlength="25" autocomplete="off" spellcheck="false"><small class="help">TikTok Ads → Herramientas → Eventos.</small></label>
 </div>

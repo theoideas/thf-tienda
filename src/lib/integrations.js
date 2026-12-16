@@ -1,4 +1,6 @@
-// Integraciones de medición: Google Analytics 4, píxel de Meta (Facebook/Instagram) y píxel de TikTok.
+// Integraciones de medición: Google Tag Manager, Google Analytics 4, píxel de Meta (Facebook/Instagram) y píxel de TikTok.
+// GTM es el contenedor: si su ID está puesto, la tienda carga gtm.js y empuja los eventos del embudo a la capa de datos
+// (view_item, add_to_cart, begin_checkout…) para que en Tag Manager se creen las etiquetas de GA4/Meta sin tocar la web.
 // Los IDs se escriben en Panel → Sitio → Integraciones y se validan por formato: nunca se acepta código ni etiquetas <script>.
 // El navegador carga cada etiqueta solo si su ID está puesto, y la política de seguridad (CSP) abre solo los dominios de esas etiquetas.
 // La compra se reporta desde el servidor cuando THF verifica el pago (nunca desde el navegador, que no sabe si el pago es real):
@@ -7,6 +9,7 @@ import { sha256 } from './security.js';
 import * as V from './validate.js';
 
 export const FORMATS = {
+  gtm: { re: /^GTM-[A-Z0-9]{5,10}$/, label: 'Google Tag Manager', example: 'GTM-AB12CD34' },
   ga4: { re: /^G-[A-Z0-9]{6,12}$/, label: 'Google Analytics 4', example: 'G-AB12CD34EF' },
   meta: { re: /^\d{10,20}$/, label: 'Píxel de Meta', example: '123456789012345' },
   tiktok: { re: /^[A-Z0-9]{15,25}$/, label: 'Píxel de TikTok', example: 'C9ABCDEF1234567890' },
@@ -20,10 +23,12 @@ export function cleanId(kind, v) {
 }
 
 // IDs válidos para el navegador (lo inválido se ignora)
+const SETTING_KEYS = { gtm: 'integrations.gtm_id', ga4: 'integrations.ga4_id', meta: 'integrations.meta_pixel_id', tiktok: 'integrations.tiktok_pixel_id' };
+
 export function publicTags(S) {
   const out = {};
   for (const k of Object.keys(FORMATS)) {
-    const v = String(S[`integrations.${k === 'ga4' ? 'ga4_id' : k === 'meta' ? 'meta_pixel_id' : 'tiktok_pixel_id'}`] || '').trim().toUpperCase();
+    const v = String(S[SETTING_KEYS[k]] || '').trim().toUpperCase();
     if (FORMATS[k].re.test(v)) out[k] = v;
   }
   return Object.keys(out).length ? out : null;
@@ -33,6 +38,12 @@ export function publicTags(S) {
 export function cspExtra(tags) {
   const x = { script: [], connect: [], img: [], frame: [] };
   if (!tags) return x;
+  if (tags.gtm) {
+    x.script.push('https://www.googletagmanager.com');
+    x.connect.push('https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://*.googletagmanager.com', 'https://www.googletagmanager.com');
+    x.img.push('https://*.google-analytics.com', 'https://www.googletagmanager.com');
+    x.frame.push('https://www.googletagmanager.com');
+  }
   if (tags.ga4) {
     x.script.push('https://www.googletagmanager.com');
     x.connect.push('https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com');
@@ -105,5 +116,6 @@ export function connections(env, S) {
     { name: 'Turnstile (anti-bots)', ok: has('TURNSTILE_SITEKEY') && has('TURNSTILE_SECRET'), detail: 'formularios y pedidos', need: 'TURNSTILE_SITEKEY y TURNSTILE_SECRET' },
     { name: 'Google Analytics 4 · compras desde el servidor', ok: !!tags.ga4 && has('GA4_API_SECRET'), detail: tags.ga4 ? `ID ${tags.ga4}` : 'falta el ID', need: 'GA4_API_SECRET' },
     { name: 'Meta · Conversions API', ok: !!tags.meta && has('META_CAPI_TOKEN'), detail: tags.meta ? `Píxel ${tags.meta}` : 'falta el ID del píxel', need: 'META_CAPI_TOKEN' },
+    { name: 'Google Tag Manager', ok: !!tags.gtm, detail: tags.gtm ? `Contenedor ${tags.gtm}` : 'falta el ID', need: 'Panel → Integraciones' },
   ];
 }
