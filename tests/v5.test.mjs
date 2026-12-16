@@ -208,7 +208,7 @@ test('aliadas en su subdominio: tiendas y portal se separan de la tienda princip
   r = await call('/rosa', {}, A);
   assert.notEqual(r.status, 302);
   // no se puede poner el dominio principal como subdominio de aliadas
-  const s = await form('/admin/ajustes', { _csrf: 'x', 'aliadas.host': 'localhost' }, ck);
+  const s = await form('/admin/emprendedoras/ajustes', { _csrf: 'x', 'aliadas.host': 'localhost' }, ck);
   assert.equal(s.status, 200); // vuelve al formulario con el aviso
   assert.equal(await db.setting('aliadas.host'), 'aliada.thf.test');
   await db.setSetting('aliadas.host', '', null, 'test');
@@ -239,7 +239,7 @@ test('aliadas: su tienda, su pedido y su panel no muestran ni llevan a la tienda
   // El panel de aliadas en el subdominio: sin el menú de la tienda principal
   const pt = await page('/afiliadas', A);
   assert.equal(pt.status, 200);
-  assert.match(pt.text, /Panel de aliadas/);
+  assert.match(pt.text, /Panel de emprendedoras/);
   assert.doesNotMatch(pt.text, MAIN);
   // En el dominio principal el portal de embajadoras conserva el menú de THF
   await db.setSetting('aliadas.host', '', null, 'test');
@@ -377,4 +377,103 @@ test('banners y páginas: textos, botones, fotos y secciones se editan desde el 
   await form('/admin/tienda?p=programas', { _csrf: 'x', _sec: 'programas.0', _action: 'restore' }, ck);
   // el collage de Candy Girl sigue igual y ahora vive en su colección
   assert.match((await page('/coleccion/candy-girl')).text, /col-hero-girls[\s\S]*cg-gummy-star-nina\.webp/);
+});
+
+test('programas separados: cada uno con su página, su postulación, su entrada y su sección en el panel', async () => {
+  const t = nowIso();
+  const stored = async (k) => { const r = await db.first('SELECT value FROM settings WHERE key=?', [k]); return r ? JSON.parse(r.value) : null; };
+  await db.setSetting('aliadas.host', '', null, 'test');
+  // Páginas públicas: la portada lleva a una página por programa
+  const hub = await page('/programas');
+  assert.match(hub.text, /href="\/embajadoras"/);
+  assert.match(hub.text, /href="\/emprendedoras"/);
+  assert.doesNotMatch(hub.text, /class="ppane"/);
+  const pa = await page('/embajadoras');
+  assert.equal(pa.status, 200);
+  assert.match(pa.text, /data-pane="a"/);
+  assert.doesNotMatch(pa.text, /data-pane="b"/);
+  assert.match(pa.text, /<h1>Embajadoras/);
+  assert.match(pa.text, /data-apply="embajadora"/);
+  const pb = await page('/emprendedoras');
+  assert.match(pb.text, /data-pane="b"/);
+  assert.doesNotMatch(pb.text, /data-pane="a"/);
+  assert.match(pb.text, /data-apply="emprendedora"/);
+  // El pie de la tienda tiene una entrada para cada programa
+  assert.match(hub.text, /Acceso de embajadoras/);
+  assert.match(hub.text, /href="\/afiliadas\?p=emprendedoras"/);
+  // Un texto cambiado en "Banners y páginas" (sección de Emprendedoras) se ve en su página
+  const key = 'programas.3.0';
+  await db.run('INSERT INTO site_content(key,value,updated_at) VALUES (?,?,?)', [key, 'Programa Emprendedoras', t]);
+  const { invalidateContent } = await import('../src/lib/content.js'); invalidateContent();
+  assert.match((await page('/emprendedoras')).text, /Programa Emprendedoras/);
+  await db.run('DELETE FROM site_content WHERE key=?', [key]); invalidateContent();
+
+  // Postulación de emprendedora con el nombre de su tienda; al aprobarla se usa
+  const rq = await call('/api/requests', { method: 'POST', body: JSON.stringify({ kind: 'emprendedora', name: 'Nina Prueba', city: 'Porlamar', phone: '04145550010', data: { age: true, terms: true, ig: 'instagram.com/nina', store: 'Las joyas de Nina' } }), headers: { 'Content-Type': 'application/json', Origin: O, 'X-Real-IP': ip() } });
+  assert.equal(rq.status, 200);
+  const req = await db.first("SELECT * FROM requests WHERE name='Nina Prueba'");
+  assert.equal(JSON.parse(req.data).store, 'Las joyas de Nina');
+  const nf = await (await call(`/admin/afiliadas/nueva?solicitud=${req.id}`, { headers: { Cookie: ck } })).text();
+  assert.match(nf, /Las joyas de Nina/);
+  assert.match(nf, /Nueva emprendedora/);
+  assert.doesNotMatch(nf, /name="commission_mode"/); // las emprendedoras no tienen comisión
+  assert.match(nf, /name="slug"/);
+  const ef = await (await call('/admin/embajadoras/nueva', { headers: { Cookie: ck } })).text();
+  assert.match(ef, /name="commission_mode"/);
+  assert.doesNotMatch(ef, /name="slug"/);
+
+  // Panel de THF: una sección por programa
+  await db.run("INSERT INTO partners(kind,status,name,email,email_key,phone,phone_key,code,slug,created_at,updated_at) VALUES ('emprendedora','activa','Olga Prueba','olga@x.test','olga@x.test','0414 5550011','584145550011','OLGA01','olga',?,?)", [t, t]);
+  await db.run("INSERT INTO partners(kind,status,name,email,email_key,phone,phone_key,code,created_at,updated_at) VALUES ('embajadora','activa','Pia Prueba','pia@x.test','pia@x.test','0414 5550012','584145550012','PIA01',?,?)", [t, t]);
+  const la = await (await call('/admin/embajadoras', { headers: { Cookie: ck } })).text();
+  assert.match(la, /Pia Prueba/); assert.doesNotMatch(la, /Olga Prueba/);
+  const lb = await (await call('/admin/emprendedoras', { headers: { Cookie: ck } })).text();
+  assert.match(lb, /Olga Prueba/); assert.doesNotMatch(lb, /Pia Prueba/);
+  assert.equal((await call('/admin/afiliadas', { headers: { Cookie: ck } })).headers.get('Location'), '/admin/embajadoras');
+  assert.equal((await call('/admin/emprendedoras/ganancias', { headers: { Cookie: ck } })).status, 200);
+  assert.equal((await call('/admin/embajadoras/comisiones', { headers: { Cookie: ck } })).status, 200);
+  // Ajustes de cada programa: el mínimo de pago de emprendedoras, si está vacío, es el de embajadoras
+  const { payoutMin } = await import('../src/lib/partners.js');
+  let S = await db.settings();
+  assert.equal(payoutMin(S, 'emprendedora'), payoutMin(S, 'embajadora'));
+  let sr = await form('/admin/emprendedoras/ajustes', { _csrf: 'x', 'programs.b.payout_min_usd': '50', 'programs.b.hold_days': '3' }, ck);
+  assert.equal(sr.status, 303, sr.headers.get('Location'));
+  assert.equal(await stored('programs.b.payout_min_usd'), 50);
+  S = { ...S, 'programs.b.payout_min_usd': 50 };
+  assert.equal(payoutMin(S, 'emprendedora'), 5000);
+  assert.notEqual(payoutMin(S, 'embajadora'), 5000);
+  // El subdominio solo se guarda si ya abre (Vercel + DNS listos)
+  env.HOST_CHECK = async () => false;
+  sr = await form('/admin/emprendedoras/ajustes', { _csrf: 'x', 'aliadas.host': 'nuevo.thf.test' }, ck);
+  assert.equal(sr.status, 200);
+  assert.match(await sr.text(), /Todavía no se puede abrir nuevo\.thf\.test/);
+  assert.equal((await stored('aliadas.host')) || '', '');
+  env.HOST_CHECK = async (h) => h === 'nuevo.thf.test';
+  sr = await form('/admin/emprendedoras/ajustes', { _csrf: 'x', 'aliadas.host': 'nuevo.thf.test' }, ck);
+  assert.equal(sr.status, 303);
+  assert.equal(await stored('aliadas.host'), 'nuevo.thf.test');
+  await db.setSetting('aliadas.host', '', null, 'test');
+  delete env.HOST_CHECK;
+  const ping = await call('/__thf/ping');
+  assert.equal(await ping.text(), 'thf-ok');
+
+  // Entradas separadas (sin subdominio): cada una entra por su puerta
+  const { hashPw } = await import('../src/lib/accounts.js');
+  await db.run("UPDATE partners SET pw_hash=? WHERE code IN ('OLGA01','PIA01')", [await hashPw(env, 'clave-de-prueba-12345')]);
+  let lr = await form('/afiliadas/entrar', { email: 'olga@x.test', password: 'clave-de-prueba-12345' });
+  assert.equal(lr.headers.get('Location'), '/afiliadas?p=emprendedoras&m=aliada');
+  assert.equal(lr.headers.get('Set-Cookie'), null);
+  lr = await form('/afiliadas/entrar', { email: 'olga@x.test', password: 'clave-de-prueba-12345', p: 'emprendedoras' });
+  assert.equal(lr.headers.get('Location'), '/afiliadas/panel');
+  const oc = lr.headers.get('Set-Cookie').split(';')[0];
+  const op = await (await call('/afiliadas/panel', { headers: { Cookie: oc } })).text();
+  assert.match(op, /Panel de emprendedoras/);
+  assert.doesNotMatch(op, /href="\/catalogo"/); // sin el menú de la tienda principal
+  lr = await form('/afiliadas/entrar', { email: 'pia@x.test', password: 'clave-de-prueba-12345', p: 'emprendedoras' });
+  assert.equal(lr.headers.get('Location'), '/afiliadas?m=embajadora');
+  lr = await form('/afiliadas/entrar', { email: 'pia@x.test', password: 'clave-de-prueba-12345' });
+  assert.equal(lr.headers.get('Location'), '/afiliadas/panel');
+  const login = await page('/afiliadas?p=emprendedoras');
+  assert.match(login.text, /Panel de emprendedoras/);
+  assert.match((await page('/afiliadas')).text, /Portal de embajadoras/);
 });

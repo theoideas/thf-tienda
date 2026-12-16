@@ -27,7 +27,10 @@ Las dos se instalan igual (`/setup`) y se actualizan solas: al publicar una vers
 - **Pagos por verificar**: todos los comprobantes en una lista, con la captura, para aprobar o rechazar. Bloquea referencias repetidas y capturas ya usadas. La verificación automática con el banco queda lista para conectar (ver "Verificación automática").
 - **Avisos**: en cada cambio de estado se prepara el mensaje para la clienta y el botón **Avisar por WhatsApp**. Correo, Telegram (solo para la dueña) y webhook opcionales.
 - **Clientas**: una ficha por persona (cédula, teléfono y correo no se repiten), Mi cuenta con pedidos y cupones personales intransferibles.
-- **Embajadoras y aliadas** (antes "emprendedoras"): enlace personal `/a/CÓDIGO` con QR, código, tienda `/e/slug` editable por la aliada (título, colores, banner y fotos elegidas entre las que prepara THF) con precios propios dentro del rango, comisiones en % y/o monto, libro de movimientos que no se edita ni se borra, portal de cada afiliada, "Ver como ella" y registro de pagos con CSV para el banco.
+- **Dos programas separados** (versión 6), cada uno con su página pública, su postulación, su entrada y su sección en el panel:
+  - **Embajadoras** (`/embajadoras`, portal en `/afiliadas`): enlace personal `/a/CÓDIGO` con QR y código, comisiones en % y/o monto, sus propios ajustes y "Comisiones por pagar".
+  - **Emprendedoras** (`/emprendedoras`, panel en su subdominio o en `/afiliadas?p=emprendedoras`; en el código se llaman `emprendedora` y algunas rutas internas conservan la palabra "aliada"): tienda propia editable (título, colores, banner y fotos elegidas entre las que prepara THF) con precios propios dentro del rango; ganan la diferencia con el costo. Sin enlace ni código para la tienda principal. Sus propios ajustes de pago y "Ganancias por pagar".
+  - Para ambos: libro de movimientos que no se edita ni se borra, "Ver como ella" y registro de pagos con CSV para el banco.
 - **Integraciones**: Google Analytics 4, píxeles de Meta y TikTok, webhooks firmados y estado de las API (Sitio → Integraciones).
 - **Variantes con color** por pieza, visibles en la franja "Añadir" del catálogo.
 - **Costos por pieza**: proveedores, materiales con costo por unidad y existencia, receta de cada pieza con la misma foto del catálogo, mano de obra, precio sugerido al detal y al mayor, historial y consumo de materiales.
@@ -108,16 +111,16 @@ Las variables opcionales de la tabla de arriba (Resend, Telegram, webhook, verif
 
 ---
 
-## Aliadas en su propio subdominio (versión 5)
+## Emprendedoras en su propio subdominio
 
-El portal y las tiendas de las aliadas pueden vivir en un subdominio (por ejemplo `aliada.thfaccesorios.com`), separados de los precios y productos de la tienda principal. Las embajadoras siguen en el dominio principal.
+El panel y las tiendas de las emprendedoras pueden vivir en un subdominio (por ejemplo `aliada.thfaccesorios.com`), separados de los precios y productos de la tienda principal. Las embajadoras siguen en el dominio principal.
 
 1. En Vercel: **Settings → Domains → Add** `aliada.tudominio.com` (el mismo proyecto). Vercel te dice el registro DNS (un `CNAME` a `cname.vercel-dns.com`).
 2. Pon ese registro donde administras el DNS del dominio y espera a que Vercel lo marque como válido.
 3. Si usas Turnstile, agrega también el subdominio en los dominios del widget en Cloudflare.
-4. En el panel: **Ajustes → Aliadas** → escribe `aliada.tudominio.com` y guarda.
+4. En el panel: **Emprendedoras → Ajustes y subdominio** → escribe `aliada.tudominio.com` y guarda. El panel comprueba que el subdominio ya abre; si todavía no (DNS sin propagar), no lo guarda y explica qué falta.
 
-Desde ese momento: `tudominio.com/e/rosa` lleva a `aliada.tudominio.com/rosa`; el enlace de acceso de una aliada abre en el subdominio; si una aliada entra por el portal principal, se la envía al suyo (y una embajadora que entre por el subdominio, a la tienda principal). En el subdominio no existe el panel ni el catálogo principal: esas direcciones llevan a la tienda principal. Para volver atrás, deja el campo vacío.
+Desde ese momento: `tudominio.com/e/rosa` lleva a `aliada.tudominio.com/rosa`; el enlace de acceso de una emprendedora abre en el subdominio; si una emprendedora entra por el portal de embajadoras, se la envía al suyo (y una embajadora que entre por el subdominio, a la tienda principal). En el subdominio no existe el panel ni el catálogo principal: esas direcciones llevan a la tienda principal. Para volver atrás, deja el campo vacío.
 
 ## Lo primero que hay que cargar en el panel
 
@@ -143,7 +146,7 @@ En **Inicio** del panel aparece la lista de pendientes. Lo esencial:
 | Captcha en formularios | — | `TURNSTILE_SITEKEY` y `TURNSTILE_SECRET` |
 | Google Analytics 4, píxel de Meta o de TikTok | Sitio → Integraciones | Solo el ID de cada uno (no el código). Para compras desde el servidor: `GA4_API_SECRET` y `META_CAPI_TOKEN` |
 | Enviar pedidos y pagos a Make, n8n, Zapier o Google Sheets | Sitio → Integraciones → Webhooks | La dirección `https` del escenario; copiar el secreto que se muestra una vez y verificar la firma `X-THF-Signature` |
-| Tiendas de aliadas con fotos propias | Programas → Imágenes para aliadas | Fotos distintas a las de la tienda principal (1800 × 700 px para banners) |
+| Tiendas de emprendedoras con fotos propias | Emprendedoras → Fotos de las piezas | Fotos distintas a las de la tienda principal (1800 × 700 px para banners) |
 | Variantes con color (p. ej. el color del cuarzo) | Catálogo → Piezas → (pieza) → Variantes | Nombre y color de cada opción |
 
 ### Verificación automática

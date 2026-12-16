@@ -69,10 +69,19 @@ export async function reverseOnCancel(db, o, userId = null, reason = '') {
   return -sum;
 }
 
-// Saldo: total, disponible (pasados los días de espera) y pagado
-export async function balance(db, partnerId) {
+// Ajustes de pago de cada programa. Emprendedoras: si su ajuste está vacío, usa el mismo de embajadoras.
+const progVal = (S, kind, k) => {
+  const b = kind === 'emprendedora' ? S?.[`programs.b.${k}`] : null;
+  return b != null && b !== '' ? b : S?.[`programs.${k}`];
+};
+export const holdDays = (S, kind) => Number(progVal(S, kind, 'hold_days') || 0);
+export const payoutMin = (S, kind) => Number(progVal(S, kind, 'payout_min_usd') || 0) * 100;
+
+// Saldo: total, disponible (pasados los días de espera de su programa) y pagado
+export async function balance(db, partnerId, kind = null) {
   const S = await db.settings();
-  const hold = Number(S['programs.hold_days'] || 0);
+  if (!kind) kind = (await db.first('SELECT kind FROM partners WHERE id=?', [partnerId]))?.kind;
+  const hold = holdDays(S, kind);
   const cut = new Date(Date.now() - hold * 86400e3).toISOString();
   const [total, held, paid] = await Promise.all([
     db.n('SELECT COALESCE(SUM(amount_cents),0) n FROM ledger_entries WHERE partner_id=?', [partnerId]),
@@ -83,9 +92,11 @@ export async function balance(db, partnerId) {
 }
 
 export const partnerLink = (base, p) => `${base}/a/${p.code}`;
-// Subdominio de las aliadas (Ajustes → Aliadas). Vacío = todo en el dominio principal, como antes.
+// Subdominio de las emprendedoras (Emprendedoras → Ajustes y subdominio). Vacío = todo en el dominio principal, como antes.
 export const aliadaHost = (S) => String(S?.['aliadas.host'] || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').trim();
 export const aliadaBase = (S) => (aliadaHost(S) ? `https://${aliadaHost(S)}` : '');
 export const storeLink = (base, p, S = null) => (!p.slug ? '' : aliadaBase(S) ? `${aliadaBase(S)}/${p.slug}` : `${base}/e/${p.slug}`);
+// Entrada de las emprendedoras: su subdominio o, si todavía no está activo, su propio acceso en el dominio principal
+export const emprendedorasEntry = (S) => (aliadaBase(S) ? `${aliadaBase(S)}/` : '/afiliadas?p=emprendedoras');
 // Enlace para crear la contraseña: las aliadas entran por su subdominio
 export const accessBase = (base, p, S) => (p.kind === 'emprendedora' && aliadaBase(S) ? aliadaBase(S) : base);

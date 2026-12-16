@@ -1,5 +1,6 @@
 // Imágenes para aliadas: THF decide qué banners y qué fotos de cada pieza pueden usar las tiendas aliadas (/e/slug).
 // Las aliadas solo eligen entre estas opciones; no suben nada. Las fotos de la tienda principal no se usan en sus tiendas.
+import { progTabs } from './partners.js';
 import { html, raw } from '../lib/html.js';
 import { nowIso } from '../lib/db.js';
 import { mediaUrl } from '../lib/repo.js';
@@ -48,12 +49,12 @@ export async function page(c) {
   const thumb = (a, n) => html`<figure class="al-th"><img src="${mediaUrl(a.path)}" alt="" loading="lazy"><figcaption>${n ? `En uso por ${n}` : 'Sin usar'}<form method="post" class="inline">${csrf(c)}<input type="hidden" name="_action" value="del"><input type="hidden" name="id" value="${a.id}"><button class="link bad">Quitar</button></form></figcaption></figure>`;
   const addForm = (kind, pid = '') => html`<form method="post" class="inline al-add">${csrf(c)}<input type="hidden" name="_action" value="add"><input type="hidden" name="kind" value="${kind}"><input type="hidden" name="product_id" value="${pid}"><input type="hidden" name="media_id" value="">
     ${kind === 'banner' ? html`<input name="title" maxlength="60" placeholder="Nombre (ej. Atardecer en Pampatar)">` : ''}<button type="button" class="btn sm ghost" data-pick-add>+ ${kind === 'banner' ? 'Agregar banner' : 'Agregar foto'}</button></form>`;
-  const body = html`<p class="intro">Las tiendas de las aliadas no usan las fotos de la tienda principal. Aquí eliges qué <b>banners</b> y qué <b>fotos de cada pieza</b> pueden usar; cada aliada escoge uno de los banners y una foto por pieza en su portal. Las piezas sin fotos aquí no aparecen en sus tiendas.</p>
-${missing ? html`<p class="flash warn">${missing} pieza(s) todavía no tienen fotos para aliadas y no se pueden mostrar en sus tiendas.</p>` : ''}
+  const body = html`${progTabs('emprendedora', 'img')}<p class="intro">Las tiendas de las emprendedoras no usan las fotos de la tienda principal. Aquí eliges qué <b>banners</b> y qué <b>fotos de cada pieza</b> pueden usar; cada emprendedora escoge uno de los banners y una foto por pieza en su portal. Las piezas sin fotos aquí no aparecen en sus tiendas.</p>
+${missing ? html`<p class="flash warn">${missing} pieza(s) todavía no tienen fotos para las emprendedoras y no se pueden mostrar en sus tiendas.</p>` : ''}
 <section class="card" id="banners"><h2>Banners</h2><p class="help">Foto horizontal, idealmente 1800 × 700 px. Se ve arriba de su tienda.</p>
 <div class="al-grid wide">${banners.map((a) => thumb(a, bannerUses.get(a.id)))}</div>${banners.length ? '' : html`<p class="muted">Todavía no hay banners.</p>`}<p>${addForm('banner')}</p></section>
-<section class="card"><h2>Fotos por pieza</h2><p class="help">Agrega una o varias fotos por pieza (distintas a las de la tienda principal). La aliada elige una.</p>
+<section class="card"><h2>Fotos por pieza</h2><p class="help">Agrega una o varias fotos por pieza (distintas a las de la tienda principal). La emprendedora elige una.</p>
 ${prods.length ? html`<div class="al-list">${prods.map((p) => html`<div class="al-row" id="p${p.id}"><div class="al-ref">${p.main ? html`<img src="${mediaUrl(p.main)}" alt="" loading="lazy">` : ''}<div><b>${p.name}</b><small class="muted">${p.col || ''} · ${p.sku}</small><small class="muted">Foto de la tienda principal (no se usa)</small></div></div>
-  <div class="al-grid">${(by.get(p.id) || []).map((a) => thumb(a, uses.get(a.id)))}${by.has(p.id) ? '' : html`<p class="muted small">Sin fotos para aliadas</p>`}</div><div>${addForm('pieza', p.id)}</div></div>`)}</div>` : empty('No hay piezas publicadas.')}</section>`;
-  return layout(c, { title: 'Imágenes para aliadas', active: 'aliada_assets', body });
+  <div class="al-grid">${(by.get(p.id) || []).map((a) => thumb(a, uses.get(a.id)))}${by.has(p.id) ? '' : html`<p class="muted small">Sin fotos para emprendedoras</p>`}</div><div>${addForm('pieza', p.id)}</div></div>`)}</div>` : empty('No hay piezas publicadas.')}</section>`;
+  return layout(c, { title: 'Fotos de las piezas · Emprendedoras', active: 'aliada_assets', body });
 }

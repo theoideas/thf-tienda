@@ -1,5 +1,5 @@
 // Tienda de cada aliada (/e/slug): edición básica sin subir archivos. THF decide qué imágenes y banners hay
-// (Panel → Programas → Imágenes para aliadas); la aliada solo elige título, subtítulo, colores, un banner y una foto por pieza.
+// (Panel → Emprendedoras → Fotos de las piezas); la aliada solo elige título, subtítulo, colores, un banner y una foto por pieza.
 // Así su tienda no repite las fotos de la tienda principal y nada de lo que ella cambie puede romper el sitio.
 import { mediaUrl } from './repo.js';
 import * as V from './validate.js';

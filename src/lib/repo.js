@@ -177,7 +177,7 @@ export async function payMethods(db) {
 }
 
 export const PUBLIC_SETTINGS = ['brand.name', 'brand.descriptor', 'brand.tagline', 'brand.about', 'contact.whatsapp_display', 'contact.instagram', 'contact.email',
-  'orders.wholesale_min_pieces', 'orders.lead_time_text', 'programs.a.commission_pct', 'programs.payout_min_usd'];
+  'orders.wholesale_min_pieces', 'orders.lead_time_text', 'programs.a.commission_pct', 'programs.payout_min_usd', 'programs.b.payout_min_usd'];
 
 export async function publicSettings(db) {
   const s = await db.settings();

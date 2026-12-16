@@ -23,7 +23,7 @@ export const PAGES = [
 // Secciones que son banners (se muestran juntas en la pestaña Banners)
 const BANNERS = new Set(['home_hero.0', 'home_invite.0', 'home_invite.1', 'home_after.0', 'home_after.2', 'caja.0', 'personalizada.0', 'programas.0']);
 // Anclas para el botón "Ver en la tienda"
-const ANCHOR = { 'home_hero.1': '#esencia', 'home_bita.0': '#bitacora', 'home_colls.0': '#colecciones', 'home_feat.0': '#coleccion', 'home_invite.0': '#invite', 'home_invite.1': '#comprar-directo', 'home_after.1': '#taller' };
+const ANCHOR = { 'home_hero.1': '#esencia', 'home_bita.0': '#bitacora', 'home_colls.0': '#colecciones', 'home_feat.0': '#coleccion', 'home_invite.0': '#invite', 'home_invite.1': '#comprar-directo', 'home_after.1': '#taller', 'programas.1': '#test', 'programas.2': '/embajadoras', 'programas.3': '/emprendedoras' };
 
 const SKIP = new Set(['script', 'style', 'svg', 'output', 'textarea', 'select', 'option', 'input', 'noscript']);
 const VOID = new Set(['img', 'br', 'hr', 'input', 'meta', 'link', 'source', 'use', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'col', 'wbr']);
@@ -121,11 +121,12 @@ export function allSections() {
 export const FIELD_BY_KEY = () => { const m = new Map(); for (const s of allSections()) for (const f of s.fields) m.set(f.key, f); return m; };
 
 // Llena una plantilla con lo que la marca cambió (C = Map clave → valor). Devuelve HTML de confianza (texto siempre escapado).
-export function renderPart(id, C) {
+// only: índices de las secciones que se muestran (una página puede usar solo una parte de la plantilla)
+export function renderPart(id, C, only = null) {
   const { tpl, sections } = compiled(id);
   let s = tpl;
-  for (const sec of sections) {
-    if (C?.get(`sec:${sec.key}`) === 'hide') s = s.replace(new RegExp(`\\{\\{#sec:${sec.key.replace('.', '\\.')}\\}\\}[\\s\\S]*?\\{\\{/sec:${sec.key.replace('.', '\\.')}\\}\\}`), '');
+  for (const [i, sec] of sections.entries()) {
+    if (C?.get(`sec:${sec.key}`) === 'hide' || (only && !only.includes(i))) s = s.replace(new RegExp(`\\{\\{#sec:${sec.key.replace('.', '\\.')}\\}\\}[\\s\\S]*?\\{\\{/sec:${sec.key.replace('.', '\\.')}\\}\\}`), '');
   }
   s = s.replace(/\{\{[#/]sec:[\w.]+\}\}/g, '');
   const fields = new Map(sections.flatMap((x) => x.fields.map((f) => [f.key, f])));

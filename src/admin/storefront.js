@@ -13,7 +13,7 @@ const NAMES = {
   'home_colls.0': 'Colecciones: título y texto', 'home_feat.0': 'Piezas destacadas: títulos y botones', 'home_looks.0': 'Compra el look: título y botón',
   'home_invite.0': 'Banner de los programas (Embajadoras y Emprendedoras)', 'home_invite.1': 'Otras formas de comprar (Caja y Personalizada)',
   'home_after.0': 'Franja "Venezuela sigue latiendo"', 'home_after.1': 'Hecho a mano: nuestro taller', 'home_after.2': 'Franja de Guías y ebooks',
-  'caja.0': 'Banner de la Caja de joyería', 'personalizada.0': 'Banner de Joyería personalizada', 'programas.0': 'Banner de Programas',
+  'caja.0': 'Banner de la Caja de joyería', 'personalizada.0': 'Banner de Joyería personalizada', 'programas.0': 'Banner de Programas (portada /programas)', 'programas.2': 'Página de Embajadoras (/embajadoras)', 'programas.3': 'Página de Emprendedoras (/emprendedoras)', 'programas.6': 'Confianza y preguntas (se ve en las tres páginas)',
 };
 const TABS = [['banners', 'Banners'], ...PAGES.map((p) => [p.id, p.name])];
 const SAFE_LINK = /^(\/[\w\-./#?=&%]*|#[\w-]+|https:\/\/[^\s"'<>]+)$/;
@@ -77,7 +77,7 @@ export async function page(c) {
 ${list.map((s) => html`<section class="card csec" id="s-${s.key.replace('.', '-')}">
 <form method="post">${csrf(c)}<input type="hidden" name="_sec" value="${s.key}">
 <header class="csec-h"><div><h2>${NAMES[s.key] || s.name}</h2><small class="muted">${s.page.name}${changed(s) ? ' · con cambios' : ''}</small></div>
-  <div class="csec-acts"><label class="chk"><input type="checkbox" name="show" value="1"${C.get(`sec:${s.key}`) === 'hide' ? '' : raw(' checked')}> Mostrar esta sección</label><a class="btn sm ghost" href="${s.page.url}${s.anchor}" target="_blank" rel="noopener">Ver en la tienda ↗</a></div></header>
+  <div class="csec-acts"><label class="chk"><input type="checkbox" name="show" value="1"${C.get(`sec:${s.key}`) === 'hide' ? '' : raw(' checked')}> Mostrar esta sección</label><a class="btn sm ghost" href="${s.anchor.startsWith('/') ? s.anchor : s.page.url + s.anchor}" target="_blank" rel="noopener">Ver en la tienda ↗</a></div></header>
 <div class="cfields">${s.fields.map(fieldHtml)}</div>
 <div class="bar"><button class="btn">Guardar</button>${changed(s) ? html`<button class="btn ghost sm" name="_action" value="restore" data-confirm-btn="¿Volver al diseño original de esta sección? Se pierden los cambios que hiciste aquí.">Volver al diseño original</button>` : ''}</div>
 </form></section>`)}`;

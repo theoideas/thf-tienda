@@ -1,4 +1,5 @@
 // Inicio del panel, ajustes, SEO, usuarios, auditoría y solicitudes.
+import { progTabs } from './partners.js';
 import { html, raw } from '../lib/html.js';
 import { nowIso } from '../lib/db.js';
 import { money } from '../lib/pricing.js';
@@ -45,7 +46,7 @@ export async function dashboard(c) {
     [rateOld, 'La tasa del BCV está vencida: los montos en bolívares no se muestran.', '/admin/ajustes#tasa'],
     [noPmData > 0, `${noPmData} método(s) de pago sin los datos que ve la clienta al pagar.`, '/admin/pagos'],
     [lowStock > 0, `${lowStock} material(es) por debajo del mínimo.`, '/admin/costos'],
-    [payable > 0, `${payable} afiliada(s) con comisiones listas para pagar.`, '/admin/comisiones'],
+    [payable > 0, `${payable} embajadora(s) o emprendedora(s) con saldo listo para pagar.`, '/admin/embajadoras/comisiones'],
     [nextCamp && !nextCamp.active && Date.parse(nextCamp.starts_at) - Date.now() < 21 * 86400e3, `La temporada "${nextCamp?.name}" empieza pronto y está apagada.`, '/admin/temporadas'],
     [String(S['contact.whatsapp_display'] || '').endsWith('000 0000'), 'El WhatsApp oficial todavía es de ejemplo.', '/admin/ajustes#contacto'],
     [noPayInfo > 0 && !noPmData, `${noPayInfo} método(s) de pago sin datos de cuenta.`, '/admin/pagos'],
@@ -113,20 +114,22 @@ const GROUPS = [
     { k: 'payments.review_text', label: 'Mensaje mientras se verifica un pago', type: 'textarea', rows: 2, wide: true, max: 300 },
     { k: 'payments.auto_verify', label: 'Verificación automática de pagos (requiere contratar el servicio del banco o de un verificador)', type: 'bool', wide: true },
   ]],
-  ['programas', 'Programas: embajadoras y aliadas', [
+  ['embajadoras', 'Embajadoras: comisión y pagos', [
     { k: 'programs.a.commission_mode', label: 'Comisión general de embajadoras', type: 'select', options: [['pct', 'Porcentaje de la venta'], ['monto', 'Monto fijo'], ['pct_monto', 'Porcentaje + monto fijo']] },
     { k: 'programs.a.commission_pct', label: 'Porcentaje (%)', type: 'int', min: 0, maxv: 60, req: true },
     { k: 'programs.a.commission_fixed_cents', label: 'Monto fijo (USD)', type: 'money', help: 'Ej.: 2,00' },
     { k: 'programs.a.fixed_per', label: 'El monto fijo es por', type: 'select', options: [['pedido', 'Pedido'], ['pieza', 'Pieza']] },
     { k: 'programs.a.commission_on_wholesale', label: 'Los pedidos al mayor también generan comisión', type: 'bool', wide: true },
     { k: 'programs.a.client_discount_bps', label: 'Descuento para quien use un código', type: 'pct', min: 0, maxv: 50, help: '0 = sin descuento. No se suma a cupones.' },
-    { k: 'programs.attribution_days', label: 'Días que dura el enlace de una afiliada', type: 'int', min: 1, maxv: 365, req: true },
+    { k: 'programs.attribution_days', label: 'Días que dura el enlace de una embajadora', type: 'int', min: 1, maxv: 365, req: true },
     { k: 'programs.hold_days', label: 'Días de espera antes de pagar una comisión', type: 'int', min: 0, maxv: 120, req: true, help: 'Por cambios o devoluciones.' },
     { k: 'programs.payout_min_usd', label: 'Mínimo para pagar comisiones (USD)', type: 'int', min: 0, maxv: 100000, req: true },
   ]],
-  ['aliadas', 'Aliadas: portal y tiendas en su propio subdominio', [
-    { k: 'aliadas.host', label: 'Subdominio de las aliadas', type: 'host', max: 120, wide: true, ph: 'aliada.thfaccesorios.com',
-      help: 'Primero agrega este subdominio en Vercel (Settings → Domains) y en el DNS. Cuando lo guardes aquí, el portal y las tiendas de las aliadas se abren solo en ese subdominio, separados de los precios y productos de la tienda principal. Vacío = todo sigue en el dominio principal.' },
+  ['emprendedoras', 'Emprendedoras: subdominio y pagos', [
+    { k: 'aliadas.host', label: 'Subdominio de las emprendedoras', type: 'host', max: 120, wide: true, ph: 'aliada.thfaccesorios.com',
+      help: 'Primero agrega este subdominio en Vercel (Settings → Domains) y crea su registro en el DNS. Al guardar, el panel comprueba que el subdominio ya responde. Desde ese momento el panel y las tiendas de las emprendedoras se abren solo en ese subdominio. Vacío = todo sigue en el dominio principal (/e/su-tienda).' },
+    { k: 'programs.b.hold_days', label: 'Días de espera antes de pagar una ganancia', type: 'int', min: 0, maxv: 120, help: 'Por cambios o devoluciones. Vacío = los mismos días que las embajadoras.' },
+    { k: 'programs.b.payout_min_usd', label: 'Mínimo para pagar ganancias (USD)', type: 'int', min: 0, maxv: 100000, help: 'Vacío = el mismo mínimo que las embajadoras.' },
   ]],
   ['costos', 'Costos (interno)', [
     { k: 'costs.markup_bps', label: 'Factor de precio al detal', type: 'factor', min: 1, maxv: 20, req: true, help: 'Ej.: 4 = el precio sugerido es 4 veces el costo.' },
@@ -165,24 +168,44 @@ const GROUPS = [
   ]],
 ];
 
-export async function settings(c) {
+// Los ajustes de cada programa viven en su propia sección del panel (Embajadoras / Emprendedoras)
+const PROGRAM_GROUPS = { embajadora: 'embajadoras', emprendedora: 'emprendedoras' };
+export const programSettings = (c, kind) => settings(c, kind);
+
+// ¿El subdominio ya llega a esta tienda? (Vercel + DNS listos). Sin esto, las emprendedoras quedarían en una dirección que no abre.
+async function hostReady(c, host) {
+  if (typeof c.env.HOST_CHECK === 'function') return c.env.HOST_CHECK(host);
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+    const r = await fetch(`https://${host}/__thf/ping`, { signal: ctl.signal, redirect: 'manual', headers: { 'Cache-Control': 'no-cache' } });
+    clearTimeout(t);
+    return r.status === 200 && (await r.text()).trim() === 'thf-ok';
+  } catch { return false; }
+}
+
+export async function settings(c, kind = null) {
   if (c.user.role !== 'ADMIN') throw new HttpError(403);
   const { db } = c;
   const S = await db.settings();
+  const progs = Object.values(PROGRAM_GROUPS);
+  const groups = kind ? GROUPS.filter(([id]) => id === PROGRAM_GROUPS[kind]) : GROUPS.filter(([id]) => !progs.includes(id));
+  const self = kind ? (kind === 'emprendedora' ? '/admin/emprendedoras/ajustes' : '/admin/embajadoras/ajustes') : '/admin/ajustes';
   let err = '';
   if (c.req.method === 'POST') {
     const f = await readForm(c.req);
     try {
-      if (f._action === 'rate') return saveRate(c, f);
+      if (f._action === 'rate' && !kind) return saveRate(c, f);
       const changes = [];
-      for (const [, , fields] of GROUPS) for (const fl of fields) {
+      for (const [, , fields] of groups) for (const fl of fields) {
         if (fl.ro) continue;
         let v = parseField(fl, f[fl.k]);
         if (fl.type === 'int' && v == null) v = S[fl.k];
-        if (fl.k === 'aliadas.host' && v && [c.url.hostname, new URL(c.base).hostname].includes(v)) throw new FormError('El subdominio de las aliadas debe ser distinto del dominio de la tienda principal (por ejemplo aliada.thfaccesorios.com).');
+        if (fl.k === 'aliadas.host' && v && [c.url.hostname, new URL(c.base).hostname].includes(v)) throw new FormError('El subdominio de las emprendedoras debe ser distinto del dominio de la tienda principal (por ejemplo aliada.thfaccesorios.com).');
+        if (fl.k === 'aliadas.host' && v && v !== S[fl.k] && !(await hostReady(c, v)))
+          throw new FormError(`Todavía no se puede abrir ${v}. No se guardó para que las tiendas de las emprendedoras sigan funcionando. Primero agrégalo en Vercel (Settings → Domains), crea el registro DNS que Vercel te indique y espera a que Vercel lo marque como "Valid Configuration". Luego vuelve a guardarlo aquí.`);
         if (JSON.stringify(v ?? '') !== JSON.stringify(S[fl.k] ?? '')) changes.push([fl.k, v]);
       }
-      if (f['sim_examples'] != null) {
+      if (kind === 'emprendedora' && f['sim_examples'] != null) {
         let sim;
         try { sim = JSON.parse(f.sim_examples); } catch { throw new FormError('Los ejemplos del simulador no tienen un formato válido.'); }
         if (!Array.isArray(sim) || sim.length > 6 || sim.some((x) => !x || typeof x.name !== 'string' || ![x.cost, x.sug, x.min, x.max].every(Number.isInteger) || x.min > x.sug || x.sug > x.max))
@@ -194,7 +217,7 @@ export async function settings(c) {
         await audit(db, c, 'ajustes', 'settings', null, Object.fromEntries(changes));
         await afterWrite(c);
       }
-      return redirect('/admin/ajustes?msg=' + encodeURIComponent(changes.length ? `${changes.length} ajuste(s) guardado(s).` : 'Sin cambios.'), 303);
+      return redirect(self + '?msg=' + encodeURIComponent(changes.length ? `${changes.length} ajuste(s) guardado(s).` : 'Sin cambios.'), 303);
     } catch (e) {
       if (e instanceof FormError) err = e.message;
       else throw e;
@@ -202,19 +225,19 @@ export async function settings(c) {
   }
   const rate = await db.first('SELECT * FROM exchange_rates ORDER BY id DESC LIMIT 1');
   const revs = await db.all('SELECT r.*, u.name uname FROM setting_revisions r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 12');
-  const body = html`${err ? html`<p class="flash bad">${err}</p>` : ''}
+  const body = html`${kind ? progTabs(kind, 'set') : ''}${err ? html`<p class="flash bad">${err}</p>` : ''}
 <form method="post" class="form" data-dirty>${csrf(c)}
-${GROUPS.map(([id, t, fields]) => html`<fieldset class="card" id="${id}"><legend>${t}</legend><div class="grid">${fields.map((fl) => field(fl, S[fl.k]))}</div>
+${groups.map(([id, t, fields]) => html`<fieldset class="card" id="${id}"><legend>${t}</legend><div class="grid">${fields.map((fl) => field(fl, S[fl.k]))}</div>
 ${id === 'contacto' ? html`<p><a class="btn sm ghost" href="/admin/ajustes/whatsapp">Cambiar WhatsApp oficial</a> <small class="muted">Pide confirmar tu identidad. Es el único número de pedidos y pagos.</small></p>` : ''}
-${id === 'programas' ? html`<div class="fld wide"><label for="sim">Ejemplos del simulador de Aliadas (JSON, montos en centavos)</label><textarea id="sim" name="sim_examples" rows="5" class="mono">${JSON.stringify(S['programs.b.sim_examples'] || [], null, 1)}</textarea><small class="help">Son números de muestra. Nunca pongas aquí los costos reales.</small></div>` : ''}</fieldset>`)}
+${id === 'emprendedoras' ? html`<div class="fld wide"><label for="sim">Ejemplos del simulador de Emprendedoras (JSON, montos en centavos)</label><textarea id="sim" name="sim_examples" rows="5" class="mono">${JSON.stringify(S['programs.b.sim_examples'] || [], null, 1)}</textarea><small class="help">Son números de muestra. Nunca pongas aquí los costos reales.</small></div>` : ''}</fieldset>`)}
 <div class="card"><label class="fld wide">Motivo del cambio (queda en el historial)<input name="reason" maxlength="200"></label></div>
 <div class="bar sticky"><button class="btn">Guardar ajustes</button></div></form>
-<section class="card" id="tasa"><h2>Tasa del BCV</h2><p class="help">El precio real es en USD. Con la tasa se calcula el monto exacto en bolívares para Pago Móvil y transferencias. ${rate ? html`Actual: <b>${(rate.bs_per_usd_milli / 1000).toLocaleString('es-VE')}</b> Bs por USD (${fmt.date(rate.set_at)} · ${rate.source}).` : 'Todavía no hay tasa.'}</p>
+${kind ? '' : html`<section class="card" id="tasa"><h2>Tasa del BCV</h2><p class="help">El precio real es en USD. Con la tasa se calcula el monto exacto en bolívares para Pago Móvil y transferencias. ${rate ? html`Actual: <b>${(rate.bs_per_usd_milli / 1000).toLocaleString('es-VE')}</b> Bs por USD (${fmt.date(rate.set_at)} · ${rate.source}).` : 'Todavía no hay tasa.'}</p>
 <form method="post" action="/admin/ajustes/tasa-bcv" class="inline">${csrf(c)}<button class="btn sm ghost">Consultar la tasa oficial ahora</button></form>
 <form method="post" class="addrow">${csrf(c)}<input type="hidden" name="_action" value="rate"><input name="rate" inputmode="decimal" placeholder="Bs por USD" required><label class="chk"><input type="checkbox" name="confirm" value="1"> Confirmo un cambio mayor al 10 %</label><button class="btn sm">Guardar tasa</button></form>
 <label class="chk"><a href="/admin/ajustes/bs">${S['currency.show_bs'] ? 'Ocultar' : 'Mostrar'} montos en Bs en la tienda</a></label></section>
-<section class="card"><h2>Historial de cambios</h2><ul class="mini">${revs.map((r) => html`<li><code>${r.key}</code> · ${fmt.date(r.at)}${r.uname ? ` · ${r.uname}` : ''}${r.reason ? html` · <i>${r.reason}</i>` : ''}</li>`)}</ul></section>`;
-  return layout(c, { title: 'Ajustes', active: 'settings', body });
+<section class="card"><h2>Historial de cambios</h2><ul class="mini">${revs.map((r) => html`<li><code>${r.key}</code> · ${fmt.date(r.at)}${r.uname ? ` · ${r.uname}` : ''}${r.reason ? html` · <i>${r.reason}</i>` : ''}</li>`)}</ul></section>`}`;
+  return layout(c, { title: kind ? `Ajustes · ${kind === 'emprendedora' ? 'Emprendedoras' : 'Embajadoras'}` : 'Ajustes', active: kind ? (kind === 'emprendedora' ? 'settings_b' : 'settings_a') : 'settings', body });
 }
 
 async function saveRate(c, f) {
@@ -432,7 +455,7 @@ ${rows.map((a) => html`<tr><td>${fmt.date(a.at)}</td><td>${a.uname || '—'}</td
 }
 
 // ---------------------------------------------------------------- solicitudes
-const KIND = { embajadora: 'Embajadora', emprendedora: 'Aliada', personalizada: 'Joyería personalizada' };
+const KIND = { embajadora: 'Embajadora', emprendedora: 'Emprendedora', personalizada: 'Joyería personalizada' };
 const RSTATUS = { nueva: ['Nueva', 'warn'], en_revision: ['En revisión', 'blue'], aprobada: ['Aprobada', 'ok'], rechazada: ['Rechazada', 'bad'], cerrada: ['Cerrada', 'muted'] };
 export async function requests(c, id) {
   const { db } = c;
@@ -451,17 +474,19 @@ export async function requests(c, id) {
     const body = html`<div class="cols"><section class="card"><h2>${KIND[r.kind]}</h2><p><b>${r.name}</b>${r.city ? ` · ${r.city}` : ''}<br>${r.phone}</p>
 <dl class="dl">${Object.entries(d).map(([k, v]) => html`<dt>${k}</dt><dd>${Array.isArray(v) ? v.map((x, i) => html`${i ? ', ' : ''}${/^https?:|\.com\//.test(x) ? html`<a href="${/^https?:/.test(x) ? x : 'https://' + x}" target="_blank" rel="noopener noreferrer">${x}</a>` : x}`) : v}</dd>`)}</dl>
 <a class="btn sm ghost" href="${wa}" target="_blank" rel="noopener">Escribir por WhatsApp ↗</a>
-${r.kind !== 'personalizada' && c.user.role === 'ADMIN' ? html` <a class="btn sm" href="/admin/afiliadas/nueva?solicitud=${r.id}">Aprobar y crear afiliada</a>` : ''}</section>
+${r.kind !== 'personalizada' && c.user.role === 'ADMIN' ? html` <a class="btn sm" href="/admin/afiliadas/nueva?solicitud=${r.id}">Aprobar y crear ${r.kind === 'emprendedora' ? 'emprendedora' : 'embajadora'}</a>` : ''}</section>
 <form method="post" class="card stack">${csrf(c)}<label>Estado<select name="status">${Object.entries(RSTATUS).map(([k, [n]]) => html`<option value="${k}"${k === r.status ? raw(' selected') : ''}>${n}</option>`)}</select></label>
 <label>Notas internas<textarea name="notes" rows="6">${r.notes}</textarea></label><button class="btn">Guardar</button><p class="muted">Recibida ${fmt.date(r.created_at)}</p></form></div>`;
-    return layout(c, { title: r.name, active: 'requests', body, actions: html`<a class="btn ghost" href="/admin/solicitudes">← Solicitudes</a>` });
+    const back = r.kind === 'personalizada' ? '/admin/solicitudes' : `/admin/solicitudes?tipo=${r.kind}`;
+    return layout(c, { title: r.name, active: r.kind === 'embajadora' ? 'requests_a' : r.kind === 'emprendedora' ? 'requests_b' : 'requests', body, actions: html`<a class="btn ghost" href="${back}">← Solicitudes</a>` });
   }
   const k = c.url.searchParams.get('tipo') || '';
   const rows = await db.all(`SELECT * FROM requests ${KIND[k] ? 'WHERE kind=?' : ''} ORDER BY id DESC LIMIT 300`, KIND[k] ? [k] : []);
-  const body = html`<p class="intro">Postulaciones a Embajadoras y Aliadas, y pedidos de joyería personalizada enviados desde la web.</p>
-<nav class="tabs"><a href="/admin/solicitudes"${!k ? raw(' aria-current="page"') : ''}>Todas</a>${Object.entries(KIND).map(([kk, n]) => html`<a href="?tipo=${kk}"${k === kk ? raw(' aria-current="page"') : ''}>${n}</a>`)}</nav>
+  const prog = k === 'embajadora' || k === 'emprendedora';
+  const body = html`${prog ? progTabs(k, 'req') : ''}<p class="intro">${k === 'embajadora' ? 'Postulaciones al programa de Embajadoras.' : k === 'emprendedora' ? 'Postulaciones al programa de Emprendedoras.' : 'Postulaciones a Embajadoras y a Emprendedoras, y pedidos de joyería personalizada enviados desde la web.'}</p>
+${prog ? '' : html`<nav class="tabs"><a href="/admin/solicitudes"${!k ? raw(' aria-current="page"') : ''}>Todas</a>${Object.entries(KIND).map(([kk, n]) => html`<a href="?tipo=${kk}"${k === kk ? raw(' aria-current="page"') : ''}>${n}</a>`)}</nav>`}
 ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nombre</th><th>Tipo</th><th>Ciudad</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>${rows.map((r) => html`<tr><td><a href="/admin/solicitudes/${r.id}">${r.name}</a></td><td>${KIND[r.kind]}</td><td>${r.city || '—'}</td><td>${badge(RSTATUS[r.status][0], RSTATUS[r.status][1])}</td><td>${fmt.date(r.created_at)}</td></tr>`)}</tbody></table></div>` : empty('Todavía no hay solicitudes.')}`;
-  return layout(c, { title: 'Solicitudes', active: 'requests', body });
+  return layout(c, { title: k === 'embajadora' ? 'Solicitudes · Embajadoras' : k === 'emprendedora' ? 'Solicitudes · Emprendedoras' : 'Solicitudes', active: k === 'embajadora' ? 'requests_a' : k === 'emprendedora' ? 'requests_b' : 'requests', body });
 }
 
 export { passwordProblem };

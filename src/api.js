@@ -206,6 +206,8 @@ export async function createRequest(c) {
     if (!socials.length) return json({ error: 'Agrega al menos una red social.' }, 400);
     if (socials.some((u) => !SOCIAL_RE.test(u))) return json({ error: 'Revisa el enlace de tu red social.' }, 400);
     data = { socials, followers: cleanLine(f.f, 40), why: clean(f.why, 600) };
+    // Emprendedoras: el nombre que le gustaría para su tienda (se usa al aprobarla)
+    if (kind === 'emprendedora' && cleanLine(f.store, 60)) data.store = cleanLine(f.store, 60);
   }
   const t = nowIso();
   await c.db.run('INSERT INTO requests(kind,name,city,phone,data,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [kind, name, city, phone, JSON.stringify(data), t, t]);

@@ -12,7 +12,7 @@ const HOSTS = [
   ['x', /^(t\.co|x\.com|twitter\.com)$/], ['email', /mail\./],
 ];
 export const CHANNELS = { instagram: 'Instagram', facebook: 'Facebook', google: 'Google', pinterest: 'Pinterest', whatsapp: 'WhatsApp', tiktok: 'TikTok', youtube: 'YouTube',
-  bing: 'Bing', chatgpt: 'ChatGPT y asistentes', x: 'X (Twitter)', email: 'Correo', programa: 'Embajadoras y aliadas', otro: 'Otros sitios', directo: 'Directo' };
+  bing: 'Bing', chatgpt: 'ChatGPT y asistentes', x: 'X (Twitter)', email: 'Correo', programa: 'Embajadoras y emprendedoras', otro: 'Otros sitios', directo: 'Directo' };
 export const TRAFFIC = { organico: 'Orgánico', pago: 'Anuncios', programa: 'Programas', referido: 'Otros sitios', directo: 'Directo' };
 
 // Clasifica una visita: canal (Instagram, Google…) y tipo (orgánico, anuncios, programas, directo)
