@@ -213,7 +213,7 @@ export function productView({ S, p, looks, same, more }) {
         <div><dt>SKU</dt><dd>${p.sku}</dd></div>
       </dl>
       <div class="pp-story">${paras(p.story)}</div>
-      ${p.care ? html`<details class="pp-care"><summary>Cuidados</summary>${paras(p.care)}</details>` : ''}
+      ${p.care ? html`<details class="pp-care"><summary>Cuidados</summary>${paras(p.care)}<p><a class="textlink" href="/guias/guia-cuidado-bano-de-oro">Lee la guía de cuidado del baño de oro 18k</a></p></details>` : ''}
       <p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>El pago se coordina únicamente con THF por el WhatsApp oficial. Ninguna embajadora o emprendedora recibe pagos.</p>
     </div>
   </div>
