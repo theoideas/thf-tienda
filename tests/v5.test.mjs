@@ -477,3 +477,21 @@ test('programas separados: cada uno con su página, su postulación, su entrada 
   assert.match(login.text, /Panel de emprendedoras/);
   assert.match((await page('/afiliadas')).text, /Portal de embajadoras/);
 });
+
+test('carritos separados: la tienda principal y la de una emprendedora no se cruzan', async () => {
+  const t = nowIso();
+  await db.run("INSERT INTO partners(kind,status,name,email,email_key,phone,phone_key,code,slug,created_at,updated_at) VALUES ('emprendedora','activa','Rita Prueba','rita@x.test','rita@x.test','0414 5550021','584145550021','RITA01','rita',?,?)", [t, t]);
+  await db.run("INSERT INTO partners(kind,status,name,email,email_key,phone,phone_key,code,created_at,updated_at) VALUES ('embajadora','activa','Gaby Prueba','gaby@x.test','gaby@x.test','0414 5550022','584145550022','GABY01',?,?)", [t, t]);
+  const q = async (body, origin = O) => (await call('/api/quote', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', Origin: origin, 'X-Real-IP': ip() } }, origin)).json();
+  const lines = [{ kind: 'product', id: P.ocaso.id, qty: 1 }];
+  // Una compra en la tienda de una emprendedora no lleva el código de una embajadora
+  let r = await q({ lines, store: 'rita', code: 'GABY01' });
+  assert.notEqual(r.ref?.code, 'GABY01');
+  // Con el subdominio activo, en la tienda principal no se usa la tienda de una emprendedora
+  await db.setSetting('aliadas.host', 'aliada.thf.test', null, 'test');
+  r = await q({ lines, store: 'rita' });
+  assert.ok(!r.ref || r.ref.source !== 'tienda');
+  r = await q({ lines, code: 'GABY01' });
+  assert.equal(r.ref?.code, 'GABY01');
+  await db.setSetting('aliadas.host', '', null, 'test');
+});
