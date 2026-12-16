@@ -2058,3 +2058,5 @@ body.is-store{background:var(--st-bg);color:var(--st-fg)}
 
 /* Página propia de cada programa (/embajadoras y /emprendedoras) */
 .pp-crumbs{margin-bottom:clamp(22px,3vw,34px)}
+.pt-ro{display:contents}
+.pt-ro[disabled] input,.pt-ro[disabled] textarea,.pt-ro[disabled] label{cursor:default}

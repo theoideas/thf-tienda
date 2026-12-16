@@ -8,10 +8,11 @@ import { money } from '../lib/pricing.js';
 import { audit, randomToken, sha256 } from '../lib/security.js';
 import * as V from '../lib/validate.js';
 import { HttpError, readForm, redirect } from '../http.js';
-import { dashboardData } from '../portal.js';
+import { dashboardData, priceRows } from '../portal.js';
 import { render } from '../public.js';
-import { portalDashboard } from '../views/portal.js';
+import { portalDashboard, portalPrices, portalStore } from '../views/portal.js';
 import { needReauth } from './common.js';
+import * as AL from '../lib/aliadas.js';
 import { emit } from '../lib/webhooks.js';
 import { FormError, badge, csrf, empty, field, fmt, layout, parseField, slugify } from './ui.js';
 
@@ -180,12 +181,18 @@ ${ledger.length ? html`<div class="tbl-wrap"><table class="tbl small"><thead><tr
 }
 
 // "Ver como ella": su portal tal cual, sin poder cambiar nada
-export async function viewAs(c, id) {
+export async function viewAs(c, id, tab = '') {
   const p = await c.db.first('SELECT * FROM partners WHERE id=?', [id]);
   if (!p) throw new HttpError(404);
-  await audit(c.db, c, 'ver_como_socia', 'partners', id);
-  const d = await dashboardData(c, p);
-  const res = await render(c, { page: 'socias', title: `${p.kind === 'emprendedora' ? 'Panel' : 'Portal'} de ${p.name}`, desc: '', noindex: true, body: portalDashboard({ ...d, csrf: '', readonly: true }), panel: p.kind === 'emprendedora' });
+  const isB = p.kind === 'emprendedora';
+  if (tab && !isB) throw new HttpError(404);
+  if (!tab) await audit(c.db, c, 'ver_como_socia', 'partners', id);
+  const view = `/admin/afiliadas/${id}/vista`;
+  let body;
+  if (tab === 'precios') body = portalPrices({ p, rows: await priceRows(c.db, p.id), csrf: '', view });
+  else if (tab === 'tienda') body = portalStore({ p, opts: await AL.assetOptions(c.db), presets: { bg: AL.BG_PRESETS, fg: AL.FG_PRESETS, defBg: AL.DEFAULT_BG, defFg: AL.DEFAULT_FG }, csrf: '', store: storeLink(c.mainBase || c.base, p, await c.db.settings()), brand: await c.db.setting('brand.name', 'THF'), view });
+  else body = portalDashboard({ ...(await dashboardData(c, p)), csrf: '', readonly: true, view: isB ? view : '' });
+  const res = await render(c, { page: 'socias', title: `${isB ? 'Panel' : 'Portal'} de ${p.name}`, desc: '', noindex: true, body, panel: isB });
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }

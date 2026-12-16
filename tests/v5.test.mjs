@@ -495,3 +495,24 @@ test('carritos separados: la tienda principal y la de una emprendedora no se cru
   assert.equal(r.ref?.code, 'GABY01');
   await db.setSetting('aliadas.host', '', null, 'test');
 });
+
+test('ver como ella: la dueña recorre Resumen, Mi tienda y Mis piezas en solo lectura', async () => {
+  const t = nowIso();
+  await db.run("INSERT INTO partners(kind,status,name,email,email_key,phone,phone_key,code,slug,created_at,updated_at) VALUES ('emprendedora','activa','Vera Vista','vera@x.test','vera@x.test','0414 5550031','584145550031','VERA01','vera',?,?)", [t, t]);
+  const id = (await db.first("SELECT id FROM partners WHERE code='VERA01'")).id;
+  const get = async (u) => { const r = await call(u, { headers: { Cookie: ck } }); return { s: r.status, x: await r.text() }; };
+  const d = await get(`/admin/afiliadas/${id}/vista`);
+  assert.equal(d.s, 200);
+  assert.match(d.x, new RegExp(`href="/admin/afiliadas/${id}/vista/precios"`));
+  assert.match(d.x, /Elegir mis piezas/);
+  assert.doesNotMatch(d.x, /\/afiliadas\/salir/);
+  for (const tab of ['precios', 'tienda']) {
+    const r = await get(`/admin/afiliadas/${id}/vista/${tab}`);
+    assert.equal(r.s, 200);
+    assert.match(r.x, /<fieldset class="pt-ro" disabled>/);
+    assert.match(r.x, /solo lectura/);
+    assert.doesNotMatch(r.x, /Guardar mi(s piezas| tienda)/);
+  }
+  const emb = (await db.first("SELECT id FROM partners WHERE kind='embajadora' LIMIT 1")).id;
+  assert.equal((await get(`/admin/afiliadas/${emb}/vista/precios`)).s, 404);
+});
