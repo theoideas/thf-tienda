@@ -34,11 +34,35 @@ const SEO = {
   '/feeds/google-merchant.xml': (c) => P.merchant(c),
 };
 
+// Limpieza de URLs alternativas enlazadas desde fuera (Google las reporta en GSC): un "?" codificado
+// como %3F en el path (URL inválida), una tilde en el path (/catálogo) o parámetros basura (srsltid de
+// Google; param/step heredados en el home). Todo va 301 a la URL limpia. Lo legítimo no se toca:
+// ?q= (búsqueda del catálogo) ni ?ref= (atribución de embajadora).
+function cleanUrlRedirect(url) {
+  const path = url.pathname;
+  let decoded = path;
+  try { decoded = decodeURIComponent(path); } catch {}
+  const qpos = decoded.indexOf('?');
+  const rawPath = qpos >= 0 ? decoded.slice(0, qpos) : decoded;
+  const embedded = qpos >= 0 ? decoded.slice(qpos + 1) : '';
+  const targetPath = encodeURI(rawPath.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const params = new URLSearchParams(url.search);
+  if (embedded) for (const [k, v] of new URLSearchParams(embedded)) if (v !== '') params.set(k, v);
+  let changed = targetPath !== path || embedded !== '';
+  if (params.has('srsltid')) { params.delete('srsltid'); changed = true; }
+  if (targetPath === '/') for (const k of ['param', 'step']) if (params.has(k)) { params.delete(k); changed = true; }
+  if (!changed) return null;
+  const qs = params.toString();
+  return targetPath + (qs ? `?${qs}` : '');
+}
+
 async function route(c) {
   const { req, url } = c;
   const path = url.pathname;
   const method = req.method;
 
+  const clean = cleanUrlRedirect(url);
+  if (clean) return redirect(clean, 301);
   if (path === '/setup' || path.startsWith('/setup/')) return setupPage(c);
   if (!(await isInstalled(c.db))) {
     if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });

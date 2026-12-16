@@ -55,6 +55,26 @@ test('el sitemap no trae lastmod (tampoco changefreq ni priority)', async () => 
   assert.ok((xml.match(/<loc>/g) || []).length >= 89, 'faltan URLs en el sitemap');
 });
 
+test('URLs alternativas de fuera van 301 a la limpia (GSC: inválida, tilde y parámetros basura)', async () => {
+  const cases = [
+    ['/cat%C3%A1logo', '/catalogo'],
+    ['/catalogo%3Fq%3D', '/catalogo'],
+    ['/?srsltid=AfmBO_test', '/'],
+    ['/?&param=step=1', '/'],
+    ['/?srsltid=x&ref=ROS17', '/?ref=ROS17'],
+  ];
+  for (const [path, loc] of cases) {
+    const r = await call(path, { redirect: 'manual' });
+    assert.equal(r.status, 301, `${path} respondió ${r.status}`);
+    assert.equal(r.headers.get('location'), loc, `${path} → ${r.headers.get('location')}`);
+  }
+  // Lo legítimo no se redirige: la búsqueda del catálogo y la atribución de embajadora
+  for (const path of ['/catalogo?q=ocaso', '/?ref=ROS17', '/pieza/ocaso']) {
+    const r = await call(path, { redirect: 'manual' });
+    assert.equal(r.status, 200, `${path} respondió ${r.status}`);
+  }
+});
+
 test('el HTML servido respeta los límites en los tipos de página críticos', async () => {
   for (const path of ['/', '/catalogo', '/programas', '/joyeria-personalizada', '/coleccion/alisios-de-margarita', '/coleccion/venezuela-sigue-latiendo', '/pieza/ocaso', '/pieza/ecos-de-pampatar-pulsera-para-combinar', '/guias', '/guias/guia-de-piedras', '/guias/como-revender-la-caja']) {
     const m = await page(path);
